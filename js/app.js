@@ -1,0 +1,493 @@
+/* Interfaz de la herramienta de edad de escarpes por difusión. */
+/* global Difusion, Ajuste, Perfil, KAPPA, Ejemplos, Graficos, Metodologia, katex */
+(function () {
+  "use strict";
+  var D = Difusion, A = Ajuste, G = Graficos;
+  var CLAVE = "escarpes-difusion-v1";
+  function $(id) { return document.getElementById(id); }
+  function num(id) { var v = parseFloat(String($(id).value).replace(",", ".")); return isFinite(v) ? v : NaN; }
+  function f1(v, d) { return isFinite(v) ? v.toFixed(d === undefined ? 1 : d) : "—"; }
+  function sig(v) {
+    if (!isFinite(v)) return "—";
+    var a = Math.abs(v);
+    return a >= 100 ? v.toFixed(0) : a >= 10 ? v.toFixed(1) : a >= 1 ? v.toFixed(2) : v.toPrecision(2);
+  }
+  function grados(t) { return Math.atan(t) * 180 / Math.PI; }
+  function esc(t) { return String(t).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function avisoEstado(t) { var n = $("nota-estado"); n.textContent = t; n.classList.remove("oculta"); clearTimeout(avisoEstado.t); avisoEstado.t = setTimeout(function () { n.classList.add("oculta"); }, 4000); }
+  function descargar(nombre, contenido, tipo) {
+    var b = contenido instanceof Blob ? contenido : new Blob([contenido], { type: tipo || "text/plain" });
+    var a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = nombre;
+    document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+  }
+
+  // ------------------------------------------------------------------ pestañas
+  document.querySelectorAll(".pestanas button").forEach(function (b) {
+    b.addEventListener("click", function () {
+      document.querySelectorAll(".pestanas button").forEach(function (o) { o.classList.toggle("activa", o === b); o.setAttribute("aria-selected", o === b); });
+      document.querySelectorAll(".panel").forEach(function (p) { p.classList.toggle("activo", p.id === b.dataset.panel); });
+      if (b.dataset.panel === "directo") dibujarDirecto();
+      if (b.dataset.panel === "pendiente") calcularPendiente();
+    });
+  });
+
+  // ------------------------------------------------------------------ estado
+  var CAMPOS = ["p-texto", "p-xmin", "p-xmax", "m-cara", "m-ang", "m-dang", "m-eventos", "m-frac", "m-quiebre", "d-origen", "d-pixel", "d-corr", "d-lc",
+    "k-preset", "k-modo", "k-1", "k-2", "s-texto", "s-cara", "s-ang", "s-b", "s-curvas", "s-hanks", "f-2a", "f-b", "f-ang", "f-k", "f-edades", "f-nl"];
+  function leerEstado() {
+    var e = {};
+    CAMPOS.forEach(function (id) { var el = $(id); e[id] = el.type === "checkbox" ? el.checked : el.value; });
+    return e;
+  }
+  function ponerEstado(e) {
+    CAMPOS.forEach(function (id) { if (e[id] === undefined) return; var el = $(id); if (el.type === "checkbox") el.checked = !!e[id]; else el.value = e[id]; });
+  }
+  function guardar() { try { localStorage.setItem(CLAVE, JSON.stringify(leerEstado())); } catch (e) { /* sin almacenamiento */ } }
+
+  // ------------------------------------------------------------------ κ
+  KAPPA.forEach(function (k) { var o = document.createElement("option"); o.value = k.id; o.textContent = k.nombre; $("k-preset").appendChild(o); });
+  function aplicarPreset(sinValores) {
+    var k = KAPPA.filter(function (q) { return q.id === $("k-preset").value; })[0] || KAPPA[0];
+    if (!sinValores) {
+      $("k-modo").value = k.kappa.modo === "normal" ? "normal" : "rango";
+      if (k.kappa.modo === "normal") { $("k-1").value = k.kappa.media; $("k-2").value = k.kappa.sd; }
+      else { $("k-1").value = k.kappa.min; $("k-2").value = k.kappa.max; }
+    }
+    $("k-texto").innerHTML = esc(k.texto) + (k.clima ? " <i>" + esc(k.clima) + "</i>" : "") + (k.ref ? " Fuente: " + esc(k.ref) + "." : "");
+    etiquetasKappa();
+  }
+  function etiquetasKappa() {
+    var normal = $("k-modo").value === "normal";
+    $("c-k1").firstChild.textContent = normal ? "κ medio " : "κ mínimo ";
+    $("c-k2").firstChild.textContent = normal ? "Desviación estándar " : "κ máximo ";
+  }
+  function kappaActual() {
+    var a = num("k-1"), b = num("k-2");
+    if ($("k-modo").value === "normal") return (a > 0 && b >= 0) ? { modo: "normal", media: a, sd: b } : null;
+    if (a > 0 && b > 0) return { modo: "rango", min: Math.min(a, b), max: Math.max(a, b) };
+    return null;
+  }
+  $("k-preset").addEventListener("change", function () { aplicarPreset(false); actualizarEdades(); guardar(); });
+  $("k-modo").addEventListener("change", function () { etiquetasKappa(); actualizarEdades(); guardar(); });
+  ["k-1", "k-2"].forEach(function (id) { $(id).addEventListener("input", function () { actualizarEdades(); guardar(); }); });
+
+  // ------------------------------------------------------------------ formulario
+  function visibles() {
+    var ang = $("m-cara").value === "ang";
+    $("c-ang").classList.toggle("oculto", !ang); $("c-dang").classList.toggle("oculto", !ang);
+    $("c-frac").classList.toggle("oculto", $("m-eventos").value !== "2");
+    var dem = $("d-origen").value === "dem";
+    $("c-pixel").classList.toggle("oculto", !dem); $("c-corr").classList.toggle("oculto", !dem);
+    $("c-s-ang").classList.toggle("oculto", $("s-cara").value !== "ang");
+    notaDatos();
+  }
+  function notaDatos() {
+    var dem = $("d-origen").value === "dem", px = num("d-pixel");
+    var sesgo = dem ? D.ktSesgoDEM(px, $("d-corr").value) : 0;
+    $("d-nota").textContent = dem
+      ? "Un DEM suaviza el escarpe como si fuera más viejo: suma unos " + sig(D.ktSesgoDEM(px, "pixel")) + " m² (solo el píxel) a " + sig(D.ktSesgoDEM(px, "bilineal")) + " m² (píxel más interpolación) a κt. Se restan " + sig(sesgo) + " m² antes de calcular la edad. Si la longitud de correlación queda en «auto», se usa el tamaño del píxel: los puntos más juntos que un píxel no son datos independientes."
+      : "Con «auto», la longitud de correlación es el espaciado entre puntos (errores independientes). Si el perfil se suavizó o interpoló, pon aquí la distancia en la que los errores dejan de parecerse.";
+  }
+  ["m-cara", "m-eventos", "d-origen", "d-corr", "s-cara"].forEach(function (id) { $(id).addEventListener("change", function () { visibles(); guardar(); if (id === "d-corr" || id === "d-origen") actualizarEdades(); }); });
+  ["d-pixel"].forEach(function (id) { $(id).addEventListener("input", function () { notaDatos(); actualizarEdades(); guardar(); }); });
+  ["m-ang", "m-dang", "m-frac", "m-quiebre", "d-lc", "p-xmin", "p-xmax"].forEach(function (id) { $(id).addEventListener("change", guardar); });
+
+  // ------------------------------------------------------------------ perfiles
+  function perfilesActuales() {
+    var L = Perfil.leer($("p-texto").value), xmin = num("p-xmin"), xmax = num("p-xmax");
+    L.perfiles = L.perfiles.map(function (p) { return Perfil.recortar(p, xmin, xmax); }).filter(function (p) { return p.x.length > 0; });
+    return L;
+  }
+  function resumenPerfiles() {
+    var L = perfilesActuales(), r = $("p-resumen");
+    if (!L.perfiles.length) { r.innerHTML = L.avisos.length ? "<span class='error'>" + esc(L.avisos[L.avisos.length - 1]) + "</span>" : ""; return L; }
+    var t = L.perfiles.map(function (p) {
+      var largo = p.x[p.x.length - 1] - p.x[0], dz = Math.max.apply(null, p.z) - Math.min.apply(null, p.z);
+      var mal = p.x.length < 12 ? " <span class='error'>(muy pocos puntos)</span>" : "";
+      return "Perfil " + esc(p.id) + ": " + p.x.length + " puntos, " + sig(largo) + " m de largo, desnivel " + sig(dz) + " m, cada " + sig(Perfil.espaciado(p.x)) + " m." + mal + (p.nota ? " " + esc(p.nota) : "");
+    });
+    if (L.avisos.length) t.push("<span class='aviso-txt'>" + esc(L.avisos.slice(0, 3).join(" ")) + (L.avisos.length > 3 ? " (y " + (L.avisos.length - 3) + " más)" : "") + "</span>");
+    r.innerHTML = t.join("<br>");
+    return L;
+  }
+  $("p-texto").addEventListener("input", function () { resumenPerfiles(); guardar(); });
+  ["p-xmin", "p-xmax"].forEach(function (id) { $(id).addEventListener("input", resumenPerfiles); });
+  $("p-limpiar").addEventListener("click", function () { $("p-texto").value = ""; resumenPerfiles(); guardar(); });
+  $("p-archivo").addEventListener("change", function () {
+    var f = this.files[0]; if (!f) return;
+    if (f.size > 5e6) { avisoEstado("El archivo pasa de 5 MB: recórtalo al escarpe."); return; }
+    var lector = new FileReader();
+    lector.onload = function () { $("p-texto").value = lector.result; resumenPerfiles(); guardar(); };
+    lector.readAsText(f);
+    this.value = "";
+  });
+  $("p-ejemplo").addEventListener("change", function () {
+    var g = Ejemplos.generar(this.value); if (!g) return;
+    cargarEjemplo(g);
+    this.value = "";
+  });
+  function cargarEjemplo(g) {
+    $("p-texto").value = g.texto; $("p-xmin").value = ""; $("p-xmax").value = "";
+    $("d-origen").value = g.origen;
+    if (g.pixel) { $("d-pixel").value = g.pixel; $("d-corr").value = "bilineal"; }
+    $("d-lc").value = "";
+    $("m-eventos").value = g.eventos === 2 ? "2" : "1";
+    if (g.fraccion) $("m-frac").value = g.fraccion;
+    $("m-cara").value = "ang"; $("m-ang").value = 33; $("m-dang").value = 3; $("m-quiebre").checked = false;
+    visibles(); resumenPerfiles(); guardar();
+    avisoEstado(g.nota);
+    ajustar();
+  }
+
+  // ------------------------------------------------------------------ ajuste (trabajador)
+  var trabajador = null, idTrabajo = 0, ultimo = null;
+  try { trabajador = new Worker("js/trabajador.js"); } catch (e) { trabajador = null; }
+  if (trabajador) trabajador.onerror = function () { trabajador = null; };
+
+  function opcionesAjuste(perfiles) {
+    var ang = num("m-ang"), dang = num("m-dang");
+    var angulos = $("m-cara").value === "vertical" ? [Infinity] : (dang > 0 ? [ang - dang, ang, ang + dang] : [ang]);
+    var lc = num("d-lc");
+    if (!(lc >= 0)) lc = $("d-origen").value === "dem" ? num("d-pixel") : 0;
+    return { angulos: angulos, longCorr: lc, quiebre: $("m-quiebre").checked, eventos: +$("m-eventos").value, fraccion: num("m-frac") / 100 };
+  }
+  function validar(L, o) {
+    var e = [];
+    if (!L.perfiles.length) e.push("No hay perfiles para ajustar.");
+    L.perfiles.forEach(function (p) { if (p.x.length < 12) e.push("El perfil " + p.id + " tiene menos de 12 puntos."); });
+    if (o.angulos.some(function (a) { return isFinite(a) && (a < 10 || a >= 89.9); })) e.push("El ángulo inicial debe estar entre 10° y 89°; para una cara vertical elige «Vertical».");
+    if (o.eventos === 2 && !(o.fraccion > 0 && o.fraccion < 1)) e.push("La parte del último evento debe estar entre 5 y 95 %.");
+    if ($("d-origen").value === "dem" && !(num("d-pixel") > 0)) e.push("Falta el tamaño de píxel del DEM.");
+    if (!kappaActual()) e.push("Revisa los valores de κ.");
+    return e;
+  }
+  $("b-ajustar").addEventListener("click", ajustar);
+  function ajustar() {
+    var L = resumenPerfiles(), o = opcionesAjuste(L.perfiles), err = validar(L, o);
+    if (err.length) { $("b-progreso").innerHTML = "<span class='error'>" + esc(err.join(" ")) + "</span>"; return; }
+    guardar();
+    var datos = { id: ++idTrabajo, perfiles: L.perfiles.map(function (p) { return { x: p.x, z: p.z }; }), opc: o };
+    $("b-ajustar").disabled = true; $("b-progreso").textContent = "Ajustando…";
+    var listo = function (res) {
+      $("b-ajustar").disabled = false; $("b-progreso").textContent = "";
+      ultimo = { res: res, perfiles: L.perfiles, opc: o, origen: $("d-origen").value };
+      mostrarResultados();
+    };
+    if (trabajador) {
+      trabajador.onmessage = function (ev) {
+        if (ev.data.id !== idTrabajo) return;
+        if (ev.data.progreso !== undefined) { $("b-progreso").textContent = "Ajustando… " + Math.round(ev.data.progreso * 100) + " %"; return; }
+        if (ev.data.error) { $("b-ajustar").disabled = false; $("b-progreso").innerHTML = "<span class='error'>Error: " + esc(ev.data.error) + "</span>"; return; }
+        listo(ev.data.resultado);
+      };
+      trabajador.postMessage(datos);
+    } else {
+      setTimeout(function () {
+        try { listo(A.calcularTodo(datos)); }
+        catch (e) { $("b-ajustar").disabled = false; $("b-progreso").innerHTML = "<span class='error'>Error: " + esc(e.message) + "</span>"; }
+      }, 30);
+    }
+  }
+
+  // ------------------------------------------------------------------ resultados
+  function sesgoActual() { return ultimo && ultimo.origen === "dem" ? D.ktSesgoDEM(num("d-pixel"), $("d-corr").value) : 0; }
+
+  function mostrarResultados() {
+    if (!ultimo) return;
+    $("r-vacio").classList.add("oculto"); $("r-contenido").classList.remove("oculto");
+    $("col-res").classList.add("con-res");
+    var sel = $("r-ver"); sel.innerHTML = "";
+    ultimo.perfiles.forEach(function (p, i) { var o = document.createElement("option"); o.value = i; o.textContent = "Perfil " + p.id; sel.appendChild(o); });
+    $("c-ver").classList.toggle("oculto", ultimo.perfiles.length < 2);
+    dibujarPerfil(0);
+    dibujarChi();
+    tablaPerfiles();
+    noLineal();
+    actualizarEdades();
+  }
+  $("r-ver").addEventListener("change", function () { dibujarPerfil(+this.value); });
+
+  function dibujarPerfil(i) {
+    var p = ultimo.perfiles[i], r = ultimo.res.perfiles[i], m = r.central.ajuste.mejor, dos = r.dos;
+    var x = p.x, xs = [], v;
+    for (v = x[0]; v <= x[x.length - 1] + 1e-9; v += (x[x.length - 1] - x[0]) / 600) xs.push(v);
+    var series = [{ tipo: "puntos", x: x, y: p.z, clase: "s-obs", texto: "Perfil medido" }];
+    var par = { z0: m.z0, b: m.b, x0: m.x0, c: m.c, quiebre: m.quiebre, eventos: [{ a: m.a, kt: m.kt }] };
+    if (dos) {
+      var md = dos.mejor;
+      par = { z0: md.z0, b: md.b, x0: md.x0, c: md.c, quiebre: md.quiebre, eventos: [{ a: md.a * md.fracciones[0], kt: md.kts[0] }, { a: md.a * md.fracciones[1], kt: md.kts[1] }] };
+    }
+    var ini = JSON.parse(JSON.stringify(par)); ini.c = par.c; ini.eventos.forEach(function (e) { e.kt = 0; });
+    series.push({ tipo: "linea", x: xs, y: Array.from(D.perfil(xs, ini)), clase: "s-ini discontinua", texto: "Perfil inicial del modelo" });
+    series.push({ tipo: "linea", x: xs, y: Array.from(D.perfil(xs, par)), clase: "s-mod", texto: dos ? "Modelo de dos eventos" : "Mejor ajuste (κt = " + sig(m.kt) + " m²)" });
+    var ex = [x[0], x[x.length - 1]];
+    var zs = p.z.slice(), lo = Math.min.apply(null, zs), hi = Math.max.apply(null, zs), mg = (hi - lo) * 0.12;
+    G.grafico($("g-perfil"), { titulo: "Perfil y modelo", alto: 340, etqX: "Distancia (m)", etqY: "Elevación (m)", limX: ex, limY: [lo - mg, hi + mg], series: series,
+      leyenda: m.a >= 0 ? "arriba-izq" : "arriba-der", lineasV: [{ x: par.x0, clase: "tenue", texto: "x₀" }] });
+    var zm = D.perfil(x, par), res = p.z.map(function (z, k) { return z - zm[k]; });
+    var rmax = Math.max.apply(null, res.map(Math.abs)) * 1.15 || 0.01;
+    G.grafico($("g-residuo"), { titulo: "Residuos", alto: 170, etqX: "Distancia (m)", etqY: "Residuo (m)", limX: ex, limY: [-rmax, rmax], leyenda: false,
+      lineasH: [{ y: 0, clase: "tenue" }], series: [{ tipo: "puntos", x: x, y: res, clase: "s-obs", r: 2 }] });
+    var exag = (278 / ((hi - lo) * 1.24)) / (636 / (ex[1] - ex[0]));
+    $("r-nota-perfil").textContent = "Exageración vertical ≈ " + sig(exag) + "×. La línea discontinua es el perfil justo después del sismo según el modelo (cara de " + (isFinite(m.c) ? f1(grados(m.c), 0) + "°" : "90°") + "), y la continua el perfil degradado que mejor ajusta.";
+  }
+
+  function dibujarChi() {
+    var C = ultimo.res.combinado, k = Math.floor((C.porAngulo.length - 1) / 2), series = [];
+    ultimo.res.perfiles.forEach(function (r, i) {
+      if (ultimo.perfiles.length < 2) return;
+      var inc = r.central.inc;
+      series.push({ tipo: "linea", x: C.malla, y: A.enMalla(inc, C.malla), clase: "s-p" + (i % 6), texto: i < 6 ? "Perfil " + ultimo.perfiles[i].id : undefined });
+    });
+    series.push({ tipo: "linea", x: C.malla, y: C.porAngulo[k].dchi, clase: "s-conjunto", texto: ultimo.perfiles.length > 1 ? "Conjunto" : "Δχ²" });
+    G.grafico($("g-chi"), { titulo: "Δχ² contra κt", alto: 300, logX: true, etqX: "κt (m²)", etqY: "Δχ²", limX: [C.malla[0], C.malla[C.malla.length - 1]], limY: [0, 12],
+      lineasH: [{ y: 1, clase: "tenue", texto: "68 %" }, { y: 3.84, clase: "tenue", texto: "95 %" }], series: series, leyenda: "arriba-der" });
+  }
+
+  function intervaloTxt(iv) {
+    return (iv.abiertoAbajo ? "< " : sig(iv.lo) + "–") + (iv.abiertoArriba ? "sin límite" : sig(iv.hi));
+  }
+
+  function actualizarEdades() {
+    if (!ultimo) return;
+    var C = ultimo.res.combinado, kap = kappaActual(), sesgo = sesgoActual();
+    if (!kap) return;
+    var dos = ultimo.opc.eventos === 2 && ultimo.res.perfiles.length === 1 ? ultimo.res.perfiles[0].dos : null;
+    var E = A.edades(C.malla, C.post, kap, { sesgoDEM: sesgo, n: 30000 });
+    var pc = C.percentiles, m0 = ultimo.res.perfiles[0].central.ajuste.mejor;
+    var cif = [];
+    cif.push(cifra("κt" + (sesgo ? " (sin corregir)" : ""), sig(pc.p50) + " m²", "68 %: " + sig(pc.p16) + "–" + sig(pc.p84) + " · 95 %: " + sig(pc.p2) + "–" + sig(pc.p97), true));
+    if (sesgo) cif.push(cifra("κt corregido por el DEM", sig(E.kt.mediana) + " m²", "68 %: " + sig(E.kt.p16) + "–" + sig(E.kt.p84) + " (se restan " + sig(sesgo) + " m²)"));
+    cif.push(cifra("Edad", sig(E.mediana) + " ka", "68 %: " + sig(E.p16) + "–" + sig(E.p84) + " · 95 %: " + sig(E.p2) + "–" + sig(E.p97) + " ka", true));
+    if (dos) {
+      var Ev = A.edades(dos.viejo.malla, dos.viejo.post, kap, { sesgoDEM: sesgo, n: 30000, semilla: 7 });
+      var Ej = A.edades(dos.joven.malla, dos.joven.post, kap, { sesgoDEM: sesgo, n: 30000, semilla: 8 });
+      cif = [cif[0]];
+      cif.push(cifra("Evento antiguo", sig(Ev.mediana) + " ka", "κt " + sig(dos.viejo.pct.p50) + " m² (68 %: " + sig(dos.viejo.pct.p16) + "–" + sig(dos.viejo.pct.p84) + "); edad 68 %: " + sig(Ev.p16) + "–" + sig(Ev.p84) + " ka", true));
+      cif.push(cifra("Evento reciente", sig(Ej.mediana) + " ka", "κt " + sig(dos.joven.pct.p50) + " m² (68 %: " + sig(dos.joven.pct.p16) + "–" + sig(dos.joven.pct.p84) + "); edad 68 %: " + sig(Ej.p16) + "–" + sig(Ej.p84) + " ka", true));
+      cif[0] = cifra("κt con un solo evento", sig(pc.p50) + " m²", "solo como referencia: el modelo de dos eventos reparte la degradación");
+    }
+    var md = dos ? dos.mejor : m0;
+    cif.push(cifra("Desplazamiento 2a", sig(Math.abs(2 * md.a)) + " m", ultimo.perfiles.length > 1 ? "perfil " + ultimo.perfiles[0].id : ""));
+    cif.push(cifra("Pendiente lejana", sig(md.b), md.quiebre ? "arriba " + sig(md.b + Math.sign(md.a) * md.quiebre) + ", abajo " + sig(md.b - Math.sign(md.a) * md.quiebre) : f1(grados(Math.abs(md.b)), 1) + "°"));
+    var tmax = Math.abs(D.pendienteCentro(m0.a, m0.b, m0.c, m0.kt));
+    cif.push(cifra("Pendiente máxima del modelo", f1(grados(tmax), 1) + "°", ""));
+    cif.push(cifra("RMS del ajuste", sig(ultimo.res.perfiles[0].central.inc.rms * 100) + " cm", ultimo.perfiles.length > 1 ? "perfil " + ultimo.perfiles[0].id : ""));
+    $("r-cifras").innerHTML = cif.join("");
+    $("r-avisos").innerHTML = avisos(E, sesgo).map(function (t) { return "<p class='aviso'>" + t + "</p>"; }).join("");
+    // histograma de edades
+    var mu = E.muestras, hi = A.percentil(mu, 0.995), lo = 0, nb = 50, ancho = (hi - lo) / nb || 1, cuentas = new Array(nb).fill(0);
+    mu.forEach(function (t) { var k = Math.floor((t - lo) / ancho); if (k >= 0 && k < nb) cuentas[k]++; });
+    var xs = cuentas.map(function (_, k) { return lo + (k + 0.5) * ancho; }), ys = cuentas.map(function (c) { return c / mu.length / ancho; });
+    G.grafico($("g-edad"), { titulo: "Distribución de la edad", alto: 260, etqX: "Edad (ka)", etqY: "Densidad (1/ka)", limX: [0, hi], limY: [0, Math.max.apply(null, ys) * 1.12],
+      series: [{ tipo: "barras", x: xs, y: ys, ancho: ancho, clase: "s-edad", texto: "Monte Carlo (" + mu.length + " muestras)" }],
+      bandas: [{ x0: E.p16, x1: E.p84, clase: "banda68" }], lineasV: [{ x: E.mediana, clase: "s-mediana", texto: "mediana" }], leyenda: "arriba-der" });
+    var kTxt = kap.modo === "normal" ? "κ = " + sig(kap.media) + " ± " + sig(kap.sd) + " m²/ka (normal, truncada en 0)" : "κ entre " + sig(kap.min) + " y " + sig(kap.max) + " m²/ka (lognormal, ese es su intervalo de 95 %)";
+    $("r-nota-edad").textContent = "Edad = (κt" + (sesgo ? " − " + sig(sesgo) + " m² del DEM" : "") + ") / κ, combinando la distribución de κt del ajuste" + (ultimo.opc.angulos.length > 1 ? " (mezcla de los tres ángulos iniciales)" : "") + " con " + kTxt + ". La franja marca el intervalo de 68 %." + (dos ? " Con dos eventos, el histograma es el de un solo evento; las edades de cada evento están arriba." : "");
+    ultimo.edad = E;
+  }
+  function cifra(t, v, s, dest) { return "<div class='cifra" + (dest ? " destacada" : "") + "'><span>" + esc(t) + "</span><b>" + esc(v) + "</b>" + (s ? "<small>" + esc(s) + "</small>" : "") + "</div>"; }
+
+  function avisos(E, sesgo) {
+    var out = [], R = ultimo.res, C = R.combinado, k = Math.floor((C.porAngulo.length - 1) / 2);
+    var iv = C.porAngulo[k].intervalo95;
+    if (iv.abiertoArriba || iv.abiertoAbajo || C.percentiles.masaBorde > 0.01) out.push("El perfil no acota bien κt (el intervalo llega al borde de lo que se puede resolver). Mide un perfil más largo o con menos ruido.");
+    R.perfiles.forEach(function (r, i) {
+      var p = ultimo.perfiles[i], m = r.central.ajuste.mejor, s = 2 * Math.sqrt(m.kt);
+      var izq = m.x0 - p.x[0], der = p.x[p.x.length - 1] - m.x0, d = isFinite(m.c) ? D.semiancho(m.a, m.b, m.c) : 0, nec = d + 2 * s;
+      if (Math.min(izq, der) < nec) out.push("Perfil " + esc(p.id) + ": un lado tiene " + sig(Math.min(izq, der)) + " m desde el centro y el escarpe ocupa unos ±" + sig(nec) + " m; sin superficie lejana a ambos lados, b y κt se confunden. Alarga el perfil.");
+      var tmax = Math.abs(D.pendienteCentro(m.a, m.b, m.c, m.kt) - m.b), cMax = isFinite(m.c) ? m.c - Math.sign(m.a) * m.b : Infinity;
+      if (isFinite(cMax) && tmax > 0.85 * cMax) out.push("Perfil " + esc(p.id) + ": la pendiente máxima está cerca del ángulo inicial. Un escarpe con cara libre o recién formado no se degrada todavía por difusión (Wallace, 1977): la edad no es confiable.");
+      // residuos sistemáticos: rachas (correlación de los residuos vecinos)
+      var zm = D.perfil(p.x, { z0: m.z0, b: m.b, x0: m.x0, c: m.c, quiebre: m.quiebre, eventos: [{ a: m.a, kt: m.kt }] });
+      var res = p.z.map(function (z, j) { return z - zm[j]; }), num1 = 0, den = 0, paso = Perfil.espaciado(p.x), lag = Math.max(1, Math.round((ultimo.opc.longCorr || 0) / paso) * 2 || 1);
+      for (var j = lag; j < res.length; j++) { num1 += res[j] * res[j - lag]; }
+      for (j = 0; j < res.length; j++) den += res[j] * res[j];
+      if (den > 0 && num1 / den > 0.6 && ultimo.opc.eventos !== 2) out.push("Perfil " + esc(p.id) + ": los residuos forman ondas que el modelo no explica (correlación " + sig(num1 / den) + " a " + sig(lag * paso) + " m). Puede ser un escarpe de varios eventos, erosión en la base, un abanico encima o un perfil oblicuo. Prueba dos eventos o recorta el perfil.");
+      if (Math.abs(2 * m.a) > 20) out.push("Perfil " + esc(p.id) + ": con más de 20 m de desplazamiento la difusión lineal está menos probada (Pelletier et al., 2006, la respaldan hasta 20 m).");
+    });
+    if (R.perfiles.length > 1) {
+      var chi = C.porAngulo[k].chi2Min, gl = R.perfiles.length - 1;
+      if (chi > gl + 3 * Math.sqrt(2 * gl) + 1) out.push("Los perfiles no son coherentes con un solo κt (χ² de dispersión " + sig(chi) + " para " + gl + " grados de libertad): o no tienen la misma edad o su incertidumbre está subestimada. Mira las curvas de cada perfil.");
+    }
+    if (sesgo > 0 && sesgo > 0.3 * C.percentiles.p50) out.push("Más del 30 % de κt podría deberse al suavizado del DEM. Con un DEM de este tamaño de píxel la edad es poco confiable: usa LiDAR o un levantamiento de campo.");
+    if (E.fraccionCero > 0.02) out.push("En el " + sig(E.fraccionCero * 100) + " % de las muestras, κt corregido por el DEM sale ≤ 0: el escarpe es demasiado angosto para este DEM.");
+    if (ultimo.opc.eventos === 2) out.push("Con dos eventos, la parte del desplazamiento de cada uno se fija de antemano (de una trinchera o de la forma del escarpe). Si esa proporción está mal, las dos edades también.");
+    return out;
+  }
+
+  function tablaPerfiles() {
+    var R = ultimo.res, angs = ultimo.opc.angulos, filas = [];
+    var cab = "<thead><tr><th>Perfil</th><th class='num'>Puntos</th><th class='num'>2a (m)</th><th class='num'>b</th><th class='num'>θ máx</th><th class='num'>κt (m²)</th><th class='num'>68 %</th><th class='num'>RMS (cm)</th>" + (angs.length > 1 ? "<th class='num'>κt por ángulo</th>" : "") + "</tr></thead>";
+    R.perfiles.forEach(function (r, i) {
+      var m = r.central.ajuste.mejor, inc = r.central.inc, iv = A.intervalo(inc.kts, inc.dchi, 1);
+      filas.push("<tr><td>" + esc(ultimo.perfiles[i].id) + "</td><td class='num'>" + ultimo.perfiles[i].x.length + "</td><td class='num'>" + sig(Math.abs(2 * m.a)) + "</td><td class='num'>" + sig(m.b) + "</td><td class='num'>" + f1(grados(Math.abs(D.pendienteCentro(m.a, m.b, m.c, m.kt))), 1) + "°</td><td class='num'>" + sig(m.kt) + "</td><td class='num'>" + intervaloTxt(iv) + "</td><td class='num'>" + sig(inc.rms * 100) + "</td>" +
+        (angs.length > 1 ? "<td class='num'>" + r.porAngulo.map(function (p) { return (isFinite(p.angulo) ? f1(p.angulo, 0) + "°: " : "") + sig(p.ajuste.mejor.kt); }).join(" · ") + "</td>" : "") + "</tr>");
+    });
+    $("r-tabla").innerHTML = cab + "<tbody>" + filas.join("") + "</tbody>";
+  }
+
+  function noLineal() {
+    var R = ultimo.res, t = ["<p class='nota'>Con la misma geometría del ajuste lineal, el perfil se integra con la ley de transporte de Andrews y Bucknam (1987), q = K(1 + 5S²)S, y se busca el Kt que mejor lo reproduce. Si el RMS no lineal es claramente menor, la forma del escarpe se explica mejor con transporte no lineal y la edad lineal podría estar sesgada. No se convierte en edad porque K no es comparable con el κ calibrado con difusión lineal.</p><div class='tabla'><table><thead><tr><th>Perfil</th><th class='num'>κt lineal (m²)</th><th class='num'>RMS lineal (cm)</th><th class='num'>Kt no lineal (m²)</th><th class='num'>RMS no lineal (cm)</th></tr></thead><tbody>"];
+    R.perfiles.forEach(function (r, i) {
+      t.push("<tr><td>" + esc(ultimo.perfiles[i].id) + "</td><td class='num'>" + sig(r.central.ajuste.mejor.kt) + "</td><td class='num'>" + sig(r.central.inc.rms * 100) + "</td><td class='num'>" + sig(r.noLineal.Kt) + "</td><td class='num'>" + sig(r.noLineal.rms * 100) + "</td></tr>");
+    });
+    t.push("</tbody></table></div><p class='nota'>El ajuste no lineal no reajusta 2a, b ni x₀ (usa los del lineal), así que su RMS es una cota superior.</p>");
+    $("r-nl-cont").innerHTML = t.join("");
+  }
+
+  // ------------------------------------------------------------------ exportar
+  $("x-svg").addEventListener("click", function () { var s = $("g-perfil").querySelector("svg"); if (!s) return avisoEstado("Primero ajusta un perfil."); descargar("ajuste-escarpe.svg", G.svgTexto(s), "image/svg+xml"); });
+  $("x-png").addEventListener("click", function () { var s = $("g-perfil").querySelector("svg"); if (!s) return avisoEstado("Primero ajusta un perfil."); G.aPNG(s, 3, function (b) { descargar("ajuste-escarpe.png", b); }); });
+  $("x-csv").addEventListener("click", function () {
+    if (!ultimo) return avisoEstado("Primero ajusta un perfil.");
+    var t = ["perfil,puntos,angulo_inicial_grados,dos_a_m,b,x0_m,kt_m2,kt68_inf,kt68_sup,rms_m"];
+    ultimo.res.perfiles.forEach(function (r, i) {
+      r.porAngulo.forEach(function (pa) {
+        var m = pa.ajuste.mejor, iv = A.intervalo(pa.inc.kts, pa.inc.dchi, 1);
+        t.push([ultimo.perfiles[i].id, ultimo.perfiles[i].x.length, isFinite(pa.angulo) ? pa.angulo : 90, (2 * m.a).toFixed(4), m.b.toFixed(5), m.x0.toFixed(3), m.kt.toFixed(4), iv.lo ? iv.lo.toFixed(4) : "", iv.hi ? iv.hi.toFixed(4) : "", pa.inc.rms.toFixed(5)].join(","));
+      });
+    });
+    var C = ultimo.res.combinado.percentiles, E = ultimo.edad;
+    t.push("");
+    t.push("# conjunto: kt p2.5,p16,p50,p84,p97.5 = " + [C.p2, C.p16, C.p50, C.p84, C.p97].map(function (v) { return v.toFixed(4); }).join(","));
+    if (E) t.push("# edad (ka) p2.5,p16,p50,p84,p97.5 = " + [E.p2, E.p16, E.mediana, E.p84, E.p97].map(function (v) { return v.toFixed(4); }).join(",") + "; kappa " + JSON.stringify(kappaActual()) + "; sesgo DEM restado " + sesgoActual().toFixed(4) + " m2");
+    descargar("resultados-escarpe.csv", t.join("\n"), "text/csv");
+  });
+  $("x-modelo").addEventListener("click", function () {
+    if (!ultimo) return avisoEstado("Primero ajusta un perfil.");
+    var t = ["perfil,distancia_m,elevacion_m,modelo_m,residuo_m"];
+    ultimo.perfiles.forEach(function (p, i) {
+      var m = ultimo.res.perfiles[i].central.ajuste.mejor, zm = D.perfil(p.x, { z0: m.z0, b: m.b, x0: m.x0, c: m.c, quiebre: m.quiebre, eventos: [{ a: m.a, kt: m.kt }] });
+      p.x.forEach(function (x, k) { t.push([p.id, x, p.z[k], zm[k].toFixed(4), (p.z[k] - zm[k]).toFixed(4)].join(",")); });
+    });
+    descargar("perfil-modelo.csv", t.join("\n"), "text/csv");
+  });
+  $("x-enlace").addEventListener("click", function () {
+    var e = leerEstado(), url = location.href.split("#")[0] + "#d=" + encodeURIComponent(JSON.stringify(e));
+    if (url.length > 60000) { avisoEstado("Los datos son demasiado grandes para un enlace; usa el archivo CSV."); return; }
+    (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(function () { avisoEstado("Enlace copiado."); }, function () { window.prompt("Copia este enlace:", url); });
+  });
+  $("x-borrar").addEventListener("click", function () {
+    try { localStorage.removeItem(CLAVE); } catch (e) { /* nada */ }
+    location.hash = ""; inicial(true);
+  });
+
+  // ------------------------------------------------------------------ pendiente y desplazamiento
+  var HANKS = [{ kt: 9, alfa: 0.5 }, { kt: 16, alfa: 0.6 }, { kt: 25, alfa: 0.7 }];
+  function calcularPendiente() {
+    var lineas = $("s-texto").value.split(/\n/).map(function (l) { return l.replace(/#.*/, "").trim(); }).filter(Boolean);
+    var datos = [];
+    lineas.forEach(function (l) {
+      var p = l.split(/[,;\t ]+/).map(Number);
+      if (p.length >= 2 && p.every(isFinite)) datos.push({ dosA: Math.abs(p[0]), th: p[1], b: p.length > 2 ? p[2] : 0 });
+    });
+    var c = $("s-cara").value === "vertical" ? Infinity : Math.tan(num("s-ang") * Math.PI / 180);
+    var bCurva = num("s-b") || 0;
+    var curvas = $("s-curvas").value.split(/[,; ]+/).map(Number).filter(function (v) { return v > 0; });
+    var maxA = Math.max(10, Math.max.apply(null, datos.map(function (d) { return d.dosA; }).concat([0])) * 1.15);
+    var series = [], aa = [];
+    for (var v = 0.05; v <= maxA; v += maxA / 200) aa.push(v);
+    curvas.forEach(function (kt, i) {
+      series.push({ tipo: "linea", x: aa, y: aa.map(function (a2) { return grados(D.pendienteCentro(a2 / 2, bCurva, c, kt)) - grados(bCurva); }), clase: "s-p" + (i % 6), texto: "κt = " + kt + " m²" });
+    });
+    if ($("s-hanks").checked) HANKS.forEach(function (h) {
+      series.push({ tipo: "linea", x: aa, y: aa.map(function (a2) { return grados(D.pendienteCentroHanks21(a2 / 2, 0.1, h.alfa, h.kt)) - grados(0.1); }), clase: "s-hanks discontinua", texto: h.kt === 16 ? "Hanks et al. 1984: κt 9, 16, 25 m²" : undefined });
+    });
+    var res = datos.map(function (d) {
+      var tanTh = Math.tan(d.th * Math.PI / 180);
+      return { d: d, kt: D.ktDesdePendiente(d.dosA / 2, d.b, c, tanTh), exceso: grados(tanTh) - grados(d.b) };
+    });
+    series.push({ tipo: "puntos", x: res.map(function (r) { return r.d.dosA; }), y: res.map(function (r) { return r.exceso; }), clase: "s-obs", r: 3.5, texto: datos.length ? "Mediciones" : undefined });
+    var ymax = Math.max(isFinite(c) ? grados(c) : 45, Math.max.apply(null, res.map(function (r) { return r.exceso; }).concat([0])) * 1.1);
+    G.grafico($("g-pendiente"), { titulo: "Pendiente máxima contra desplazamiento", alto: 380, etqX: "Desplazamiento 2a (m)", etqY: "θ máx − θ lejana (°)", limX: [0, maxA], limY: [0, ymax], series: series, leyenda: "abajo-der" });
+    var kts = res.map(function (r) { return r.kt; }).filter(function (v) { return isFinite(v) && v > 0; }).sort(function (a, b) { return a - b; });
+    var cif = [];
+    if (kts.length) {
+      var lg = kts.map(Math.log), mu = lg.reduce(function (a, b) { return a + b; }, 0) / lg.length;
+      var sd = Math.sqrt(lg.reduce(function (a, b) { return a + (b - mu) * (b - mu); }, 0) / Math.max(1, lg.length - 1));
+      cif.push(cifra("κt (mediana de " + kts.length + ")", sig(A.percentil(kts, 0.5)) + " m²", "rango " + sig(kts[0]) + "–" + sig(kts[kts.length - 1]) + " m²", true));
+      if (kts.length > 2) cif.push(cifra("Media geométrica", sig(Math.exp(mu)) + " m²", "error de la media: ×/÷ " + sig(Math.exp(sd / Math.sqrt(kts.length)))));
+    }
+    $("s-cifras").innerHTML = cif.join("");
+    $("s-tabla").innerHTML = res.length ? "<thead><tr><th class='num'>2a (m)</th><th class='num'>θ máx</th><th class='num'>b</th><th class='num'>κt (m²)</th></tr></thead><tbody>" + res.map(function (r) {
+      return "<tr><td class='num'>" + sig(r.d.dosA) + "</td><td class='num'>" + f1(r.d.th, 1) + "°</td><td class='num'>" + sig(r.d.b) + "</td><td class='num'>" + (isFinite(r.kt) ? (r.kt === 0 ? "cara sin degradar" : sig(r.kt)) : "pendiente ≤ lejana") + "</td></tr>";
+    }).join("") + "</tbody>" : "";
+    guardar();
+  }
+  $("s-calcular").addEventListener("click", calcularPendiente);
+  ["s-hanks", "s-cara"].forEach(function (id) { $(id).addEventListener("change", calcularPendiente); });
+  $("s-desde-ajuste").addEventListener("click", function () {
+    if (!ultimo) return avisoEstado("Primero ajusta perfiles en la primera pestaña.");
+    var t = ultimo.res.perfiles.map(function (r) {
+      var m = r.central.ajuste.mejor;
+      return [Math.abs(2 * m.a).toFixed(2), grados(Math.abs(D.pendienteCentro(m.a, m.b, m.c, m.kt))).toFixed(1), (Math.sign(m.a) * m.b).toFixed(3)].join(", ");
+    });
+    $("s-texto").value = ($("s-texto").value.trim() ? $("s-texto").value.trim() + "\n" : "") + t.join("\n");
+    calcularPendiente();
+  });
+
+  // ------------------------------------------------------------------ modelo directo
+  function dibujarDirecto() {
+    var dosA = num("f-2a"), b = num("f-b"), ang = num("f-ang"), kap = num("f-k");
+    var edades = $("f-edades").value.split(/[,; ]+/).map(Number).filter(function (v) { return v >= 0; }).sort(function (p, q) { return p - q; }).slice(0, 8);
+    if (!(dosA > 0) || !isFinite(b) || !(ang > 0) || !(kap > 0)) return;
+    var c = ang >= 89.99 ? Infinity : Math.tan(ang * Math.PI / 180), a = dosA / 2;
+    var ktMax = kap * (edades[edades.length - 1] || 1), ancho = Math.max(6 * Math.sqrt(ktMax) + (isFinite(c) ? D.semiancho(a, b, c) : 0), dosA * 3, 10);
+    var xs = [];
+    for (var v = -ancho; v <= ancho + 1e-9; v += ancho / 300) xs.push(v);
+    var series = [{ tipo: "linea", x: xs, y: Array.from(D.perfil(xs, { z0: 0, b: b, x0: 0, c: c, eventos: [{ a: a, kt: 0 }] })), clase: "s-ini discontinua", texto: "Inicial" }];
+    var nl = $("f-nl").checked, filas = [], z0nl = null, instantes = null;
+    if (nl) {
+      var paso = Math.max(0.05, ancho / 1500), xg = [];
+      for (v = -ancho * 1.6; v <= ancho * 1.6; v += paso) xg.push(v);
+      z0nl = D.perfilInicial(xg, 0, b, 0, a, c);
+      instantes = D.integrar(z0nl, paso, edades.filter(function (t) { return t > 0; }).map(function (t) { return t * kap; }), { ley: "andrews-bucknam" });
+    }
+    edades.filter(function (t) { return t > 0; }).forEach(function (t, i) {
+      var kt = t * kap;
+      series.push({ tipo: "linea", x: xs, y: Array.from(D.perfil(xs, { z0: 0, b: b, x0: 0, c: c, eventos: [{ a: a, kt: kt }] })), clase: "s-p" + (i % 6), texto: sig(t) + " ka (κt = " + sig(kt) + " m²)" });
+      var fila = { t: t, kt: kt, th: grados(D.pendienteCentro(a, b, c, kt)) };
+      if (nl) {
+        var o = instantes[i], step = (xg[1] - xg[0]);
+        var zz = xs.map(function (x) { var f = (x - xg[0]) / step, k = Math.floor(f), w = f - k; return o.z[k] * (1 - w) + o.z[k + 1] * w; });
+        series.push({ tipo: "linea", x: xs, y: zz, clase: "s-p" + (i % 6) + " punteada", texto: i === 0 ? "No lineal (punteadas)" : undefined });
+        var mx = 0; for (var k = 1; k < o.z.length; k++) mx = Math.max(mx, Math.abs((o.z[k] - o.z[k - 1]) / step));
+        fila.thNL = grados(mx);
+      }
+      filas.push(fila);
+    });
+    G.grafico($("g-directo"), { titulo: "Degradación del escarpe", alto: 360, etqX: "Distancia (m)", etqY: "Elevación relativa (m)", limX: [-ancho, ancho], series: series, leyenda: "arriba-izq" });
+    var tt = [], th = [];
+    for (var lt = -2; lt <= Math.log10(Math.max(1, edades[edades.length - 1] || 1) * 3); lt += 0.02) { var tq = Math.pow(10, lt); tt.push(tq); th.push(grados(D.pendienteCentro(a, b, c, tq * kap))); }
+    G.grafico($("g-directo-pend"), { titulo: "Pendiente máxima en el tiempo", alto: 240, logX: true, etqX: "Edad (ka)", etqY: "Pendiente máxima (°)", limX: [tt[0], tt[tt.length - 1]], limY: [0, Math.max(isFinite(c) ? ang : 60, 1)],
+      series: [{ tipo: "linea", x: tt, y: th, clase: "s-mod", texto: "Difusión lineal" }], leyenda: "abajo-izq" });
+    $("f-tabla").innerHTML = "<thead><tr><th class='num'>Edad (ka)</th><th class='num'>κt (m²)</th><th class='num'>Pendiente máxima</th>" + (nl ? "<th class='num'>No lineal</th>" : "") + "</tr></thead><tbody>" +
+      filas.map(function (f) { return "<tr><td class='num'>" + sig(f.t) + "</td><td class='num'>" + sig(f.kt) + "</td><td class='num'>" + f1(f.th, 1) + "°</td>" + (nl ? "<td class='num'>" + f1(f.thNL, 1) + "°</td>" : "") + "</tr>"; }).join("") + "</tbody>";
+    guardar();
+  }
+  ["f-2a", "f-b", "f-ang", "f-k", "f-edades"].forEach(function (id) { $(id).addEventListener("change", dibujarDirecto); });
+  $("f-nl").addEventListener("change", dibujarDirecto);
+
+  // ------------------------------------------------------------------ inicio
+  function inicial(forzar) {
+    var e = null;
+    if (!forzar) {
+      if (location.hash.indexOf("#d=") === 0) { try { e = JSON.parse(decodeURIComponent(location.hash.slice(3))); } catch (x) { e = null; } }
+      if (!e) { try { e = JSON.parse(localStorage.getItem(CLAVE) || "null"); } catch (x) { e = null; } }
+    }
+    $("k-preset").value = KAPPA[0].id; aplicarPreset(false);
+    $("s-texto").value = "# Ejemplo sintético: κt = 10 m², cara inicial de 33°, ruido de 0.8° en la pendiente\n# 2a (m), θ máx (°), b\n1.2, 8.0, 0.060\n2.0, 12.5, 0.045\n3.0, 16.8, 0.048\n4.5, 22.5, 0.061\n6.0, 25.1, 0.047\n8.0, 28.6, 0.062";
+    if (e) {
+      ponerEstado(e);
+      aplicarPreset(true);
+      visibles(); resumenPerfiles();
+      if ($("p-texto").value.trim()) ajustar();
+    } else {
+      cargarEjemplo(Ejemplos.generar("uno"));
+    }
+  }
+  if (window.Metodologia) Metodologia.pintar($("metodologia"));
+  visibles();
+  inicial(false);
+})();
