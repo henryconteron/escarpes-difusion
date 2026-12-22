@@ -3,6 +3,7 @@
    longitud, latitud y elevación (se proyectan sobre la recta que mejor los ajusta). */
 (function (root) {
   "use strict";
+  var N = (typeof module !== "undefined" && module.exports) ? require("../vendor/nucleo/nucleo.js") : root.Nucleo;
 
   var NOMBRES = {
     perfil: /^(perfil|profile|id|linea|línea|transecto)$/i,
@@ -187,7 +188,20 @@
     return d.length ? d[Math.floor(d.length / 2)] : NaN;
   }
 
-  var API = { leer: leer, proyectar: proyectar, proyectarGeo: proyectarGeo, recortar: recortar, invertir: invertir, espaciado: espaciado };
+  /* Mediciones «2a (m); θ máx (°); b». Sin b vale 0. Devuelve {datos: [{dosA, th, b}], malas: [línea]}. */
+  function leerMediciones(texto) {
+    var datos = [], malas = [];
+    String(texto || "").split(/\r?\n/).forEach(function (l, i) {
+      l = l.replace(/#.*/, "").trim();
+      if (!l) return;
+      var p = (N.columnas(l) || []).map(N.numero);
+      if (p.length < 2 || p.length > 3 || !p.every(isFinite)) { malas.push(i + 1); return; }
+      datos.push({ dosA: Math.abs(p[0]), th: p[1], b: p.length > 2 ? p[2] : 0 });
+    });
+    return { datos: datos, malas: malas };
+  }
+
+  var API = { leer: leer, leerMediciones: leerMediciones, proyectar: proyectar, proyectarGeo: proyectarGeo, recortar: recortar, invertir: invertir, espaciado: espaciado };
   if (typeof module !== "undefined" && module.exports) module.exports = API;
   else root.Perfil = API;
 })(this);

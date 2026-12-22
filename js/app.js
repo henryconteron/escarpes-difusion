@@ -1,11 +1,12 @@
 /* Interfaz de la herramienta de edad de escarpes por difusión. */
-/* global Difusion, Ajuste, Perfil, KAPPA, Ejemplos, Graficos, Metodologia, katex */
+/* global Difusion, Ajuste, Perfil, KAPPA, Ejemplos, Graficos, Metodologia, Nucleo, katex */
 (function () {
   "use strict";
   var D = Difusion, A = Ajuste, G = Graficos;
+  var N = Nucleo, esc = N.esc, descargar = N.descargar;
   var CLAVE = "escarpes-difusion-v1";
   function $(id) { return document.getElementById(id); }
-  function num(id) { var v = parseFloat(String($(id).value).replace(",", ".")); return isFinite(v) ? v : NaN; }
+  function num(id) { return N.numero($(id).value); }
   function f1(v, d) { return isFinite(v) ? v.toFixed(d === undefined ? 1 : d) : "—"; }
   function sig(v) {
     if (!isFinite(v)) return "—";
@@ -13,13 +14,7 @@
     return a >= 100 ? v.toFixed(0) : a >= 10 ? v.toFixed(1) : a >= 1 ? v.toFixed(2) : v.toPrecision(2);
   }
   function grados(t) { return Math.atan(t) * 180 / Math.PI; }
-  function esc(t) { return String(t).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function avisoEstado(t) { var n = $("nota-estado"); n.textContent = t; n.classList.remove("oculta"); clearTimeout(avisoEstado.t); avisoEstado.t = setTimeout(function () { n.classList.add("oculta"); }, 4000); }
-  function descargar(nombre, contenido, tipo) {
-    var b = contenido instanceof Blob ? contenido : new Blob([contenido], { type: tipo || "text/plain" });
-    var a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = nombre;
-    document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
-  }
 
   // ------------------------------------------------------------------ pestañas
   document.querySelectorAll(".pestanas button").forEach(function (b) {
@@ -378,15 +373,14 @@
   // ------------------------------------------------------------------ pendiente y desplazamiento
   var HANKS = [{ kt: 9, alfa: 0.5 }, { kt: 16, alfa: 0.6 }, { kt: 25, alfa: 0.7 }];
   function calcularPendiente() {
-    var lineas = $("s-texto").value.split(/\n/).map(function (l) { return l.replace(/#.*/, "").trim(); }).filter(Boolean);
-    var datos = [];
-    lineas.forEach(function (l) {
-      var p = l.split(/[,;\t ]+/).map(Number);
-      if (p.length >= 2 && p.every(isFinite)) datos.push({ dosA: Math.abs(p[0]), th: p[1], b: p.length > 2 ? p[2] : 0 });
-    });
+    var leidas = Perfil.leerMediciones($("s-texto").value), datos = leidas.datos, avisos = [];
+    if (leidas.malas.length) avisos.push("No entendí " + (leidas.malas.length === 1 ? "la línea " : "las líneas ") + leidas.malas.slice(0, 5).join(", ") + (leidas.malas.length > 5 ? " y " + (leidas.malas.length - 5) + " más" : "") + ". Con coma decimal, separa con punto y coma: 1,2; 8,0; 0,06.");
     var c = $("s-cara").value === "vertical" ? Infinity : Math.tan(num("s-ang") * Math.PI / 180);
     var bCurva = num("s-b") || 0;
-    var curvas = $("s-curvas").value.split(/[,; ]+/).map(Number).filter(function (v) { return v > 0; });
+    var curvas = N.lista($("s-curvas").value);
+    if (!curvas.every(function (v) { return v > 0; })) avisos.push("Los κt de las curvas deben ser números positivos, separados por punto y coma si llevan coma decimal.");
+    curvas = curvas.filter(function (v) { return v > 0; });
+    $("s-aviso").textContent = avisos.join(" ");
     var maxA = Math.max(10, Math.max.apply(null, datos.map(function (d) { return d.dosA; }).concat([0])) * 1.15);
     var series = [], aa = [];
     for (var v = 0.05; v <= maxA; v += maxA / 200) aa.push(v);
@@ -432,7 +426,9 @@
   // ------------------------------------------------------------------ modelo directo
   function dibujarDirecto() {
     var dosA = num("f-2a"), b = num("f-b"), ang = num("f-ang"), kap = num("f-k");
-    var edades = $("f-edades").value.split(/[,; ]+/).map(Number).filter(function (v) { return v >= 0; }).sort(function (p, q) { return p - q; }).slice(0, 8);
+    var edades = N.lista($("f-edades").value);
+    if (!edades.every(function (v) { return v >= 0; })) avisoEstado("No entendí todas las edades. Con coma decimal, sepáralas con punto y coma: 0,5; 2.");
+    edades = edades.filter(function (v) { return v >= 0; }).sort(function (p, q) { return p - q; }).slice(0, 8);
     if (!(dosA > 0) || !isFinite(b) || !(ang > 0) || !(kap > 0)) return;
     var c = ang >= 89.99 ? Infinity : Math.tan(ang * Math.PI / 180), a = dosA / 2;
     var ktMax = kap * (edades[edades.length - 1] || 1), ancho = Math.max(6 * Math.sqrt(ktMax) + (isFinite(c) ? D.semiancho(a, b, c) : 0), dosA * 3, 10);

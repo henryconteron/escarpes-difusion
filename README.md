@@ -46,6 +46,7 @@ js/app.js             interfaz
 js/trabajador.js      cálculo en segundo plano (Web Worker)
 js/metodologia.js     pestaña de metodología
 vendor/katex/         KaTeX para las ecuaciones (MIT)
+vendor/nucleo/        geo-nucleo, funciones comunes con mis otras herramientas (MIT; no se edita aquí)
 tests/                pruebas
 ```
 

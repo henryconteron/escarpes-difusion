@@ -257,5 +257,13 @@ seccion("Lectura de perfiles");
   ok(p.x.join() === "0,2,3" && p.z.join() === "4,2,1", "invertir el sentido");
 })();
 
+// Mediciones de pendiente escritas a mano
+(function () {
+  function m(t) { var r = P.leerMediciones(t); return r.malas.length ? "malas " + r.malas : r.datos.map(function (d) { return [d.dosA, d.th, d.b].join("|"); }).join(" "); }
+  [["1.2, 8.0, 0.060", "1.2|8|0.06"], ["1,2; 8,0; 0,060", "1.2|8|0.06"], ["1,2 8,0 0,060", "1.2|8|0.06"], ["-1.2 8", "1.2|8|0"], ["# nota\n2, 12.5, 0.045 # E1", "2|12.5|0.045"]]
+    .forEach(function (c) { ok(m(c[0]) === c[1], "medición «" + c[0] + "»: " + m(c[0])); });
+  ["1,2, 8,0, 0,060", "1.2", "1.2; 8°x; 0", "1,2,8,0,0,06"].forEach(function (t) { ok(m(t) === "malas 1", "medición «" + t + "» se rechaza: " + m(t)); });
+})();
+
 console.log("\n" + (total - fallas) + " de " + total + " pruebas OK" + (fallas ? ", " + fallas + " fallaron" : ""));
 process.exit(fallas ? 1 : 0);
