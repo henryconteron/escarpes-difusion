@@ -31,22 +31,35 @@
     return v;
   }
 
+  function esNombre(t) {
+    t = t.replace(/[()\[\]]/g, "").replace(/\s+/g, "_");
+    return Object.keys(NOMBRES).some(function (k) { return NOMBRES[k].test(t); });
+  }
+  // Largo de fila más repetido: una fila corta o con una nota de más no cambia las columnas de las demás.
+  function largoComun(filas) {
+    var n = {}, mejor = 0;
+    filas.forEach(function (f) { n[f.length] = (n[f.length] || 0) + 1; });
+    Object.keys(n).forEach(function (k) { if (!mejor || n[k] > n[mejor]) mejor = +k; });
+    return mejor;
+  }
+
   // Devuelve {perfiles: [{id, x, z, nota}], avisos: []}
   function leer(texto) {
     var avisos = [];
     var lineas = String(texto || "").replace(/\r/g, "").split("\n").map(function (l) { return l.replace(/#.*$/, "").trim(); }).filter(function (l) { return l.length; });
     if (!lineas.length) return { perfiles: [], avisos: ["No hay datos."] };
-    var primera = separar(lineas[0], "auto"), sep = primera.sep;
-    var cab = null, inicio = 0;
-    if (primera.partes.some(function (p) { return isNaN(numero(p, sep)); })) { cab = primera.partes; inicio = 1; }
-    var filas = [];
-    for (var i = inicio; i < lineas.length; i++) {
-      var p = separar(lineas[i], sep).partes.map(function (t) { return numero(t, sep); });
-      if (p.every(function (v) { return isFinite(v); })) filas.push(p);
-      else avisos.push("Se omitió la línea " + (i + 1) + ": «" + lineas[i].slice(0, 40) + "».");
-    }
-    if (!filas.length) return { perfiles: [], avisos: avisos.concat(["No encontré filas numéricas."]) };
-    var nc = Math.min.apply(null, filas.map(function (f) { return f.length; }));
+    var sep = separar(lineas[0], "auto").sep;
+    // Las celdas vacías del final (separador sobrante, columnas en blanco de Excel) no cuentan.
+    var celdas = lineas.map(function (l) {
+      var p = separar(l, sep).partes;
+      while (p.length > 1 && p[p.length - 1] === "") p.pop();
+      return p;
+    });
+    // Es cabecera si tiene texto, salvo que ese texto sea solo el nombre del perfil («P1, 0, 102.3»).
+    var texto0 = [];
+    celdas[0].forEach(function (c, k) { if (isNaN(numero(c, sep))) texto0.push(k); });
+    var hayCab = texto0.length > 0 && !(texto0.length === 1 && texto0[0] === 0 && celdas[0].length >= 3 && celdas[0][0] !== "" && !esNombre(celdas[0][0]));
+    var cab = hayCab ? celdas[0] : null, inicio = hayCab ? 1 : 0;
     var col = { perfil: -1, dist: -1, elev: -1, lon: -1, lat: -1, x: -1, y: -1 };
     if (cab) {
       cab.forEach(function (n, k) {
@@ -54,26 +67,39 @@
         for (var key in NOMBRES) if (col[key] < 0 && NOMBRES[key].test(n)) { col[key] = k; break; }
       });
     }
+    var cuerpo = celdas.slice(inicio);
     if (col.elev < 0) {
       // sin cabecera reconocible: deducir por el número de columnas
+      var idTexto = cuerpo.length > 0 && cuerpo.filter(function (f) { return f.length >= 3 && f[0] !== "" && isNaN(numero(f[0], sep)); }).length > cuerpo.length / 2;
+      var numericas = cuerpo.map(function (f) { return f.map(function (t) { return numero(t, sep); }); })
+        .filter(function (f) { return (idTexto ? f.slice(1) : f).every(function (v) { return isFinite(v); }); });
+      if (!numericas.length) return { perfiles: [], avisos: ["No encontré filas numéricas."] };
+      var nc = largoComun(numericas);
+      numericas = numericas.filter(function (f) { return f.length >= nc; });
       if (nc === 2) { col.dist = 0; col.elev = 1; }
       else if (nc === 3) {
-        if (pareceId(filas, 0)) { col.perfil = 0; col.dist = 1; col.elev = 2; }
-        else if (pareceGeo(filas, 0, 1)) { col.lon = 0; col.lat = 1; col.elev = 2; }
+        if (idTexto || pareceId(numericas, 0)) { col.perfil = 0; col.dist = 1; col.elev = 2; }
+        else if (pareceGeo(numericas, 0, 1)) { col.lon = 0; col.lat = 1; col.elev = 2; }
         else { col.x = 0; col.y = 1; col.elev = 2; }
       } else if (nc >= 4) {
         col.perfil = 0;
-        if (pareceGeo(filas, 1, 2)) { col.lon = 1; col.lat = 2; } else { col.x = 1; col.y = 2; }
+        if (pareceGeo(numericas, 1, 2)) { col.lon = 1; col.lat = 2; } else { col.x = 1; col.y = 2; }
         col.elev = 3;
-      } else return { perfiles: [], avisos: avisos.concat(["Hacen falta al menos dos columnas: distancia y elevación."]) };
+      } else return { perfiles: [], avisos: ["Hacen falta al menos dos columnas: distancia y elevación."] };
     }
-    // agrupar por perfil
-    var grupos = {}, orden = [];
-    filas.forEach(function (f) {
-      var id = col.perfil >= 0 ? String(f[col.perfil]) : "1";
+    // Solo tienen que ser números las columnas que se usan; el nombre del perfil puede ser texto.
+    var usadas = [col.elev].concat(col.dist >= 0 ? [col.dist] : col.lon >= 0 ? [col.lon, col.lat] : col.x >= 0 ? [col.x, col.y] : []).filter(function (k) { return k >= 0; });
+    var grupos = Object.create(null), orden = [], omitidas = [];
+    cuerpo.forEach(function (c, i) {
+      var f = c.map(function (t) { return numero(t, sep); });
+      if (!usadas.every(function (k) { return isFinite(f[k]); }) || (col.perfil >= 0 && !c[col.perfil])) { omitidas.push(i); return; }
+      var id = col.perfil < 0 ? "1" : (isFinite(f[col.perfil]) ? String(f[col.perfil]) : c[col.perfil]);
       if (!grupos[id]) { grupos[id] = []; orden.push(id); }
       grupos[id].push(f);
     });
+    omitidas.slice(0, 5).forEach(function (i) { avisos.push("Se omitió la línea " + (i + inicio + 1) + ": «" + lineas[i + inicio].slice(0, 40) + "»."); });
+    if (omitidas.length > 5) avisos.push("Se omitieron " + omitidas.length + " líneas en total por falta de números.");
+    if (!orden.length) return { perfiles: [], avisos: avisos.concat(["No encontré filas numéricas."]) };
     var perfiles = orden.map(function (id) {
       var fs = grupos[id], x, z = fs.map(function (f) { return f[col.elev]; }), nota = "";
       if (col.dist >= 0) x = fs.map(function (f) { return f[col.dist]; });

@@ -337,6 +337,8 @@
   }
 
   // ------------------------------------------------------------------ exportar
+  // El nombre del perfil es texto libre: entre comillas si lleva comas, y sin que Excel lo tome por fórmula.
+  function celdaCsv(t) { t = String(t); if (/^[=+@]/.test(t)) t = "'" + t; return /[",\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; }
   $("x-svg").addEventListener("click", function () { var s = $("g-perfil").querySelector("svg"); if (!s) return avisoEstado("Primero ajusta un perfil."); descargar("ajuste-escarpe.svg", G.svgTexto(s), "image/svg+xml"); });
   $("x-png").addEventListener("click", function () { var s = $("g-perfil").querySelector("svg"); if (!s) return avisoEstado("Primero ajusta un perfil."); G.aPNG(s, 3, function (b) { descargar("ajuste-escarpe.png", b); }); });
   $("x-csv").addEventListener("click", function () {
@@ -345,7 +347,7 @@
     ultimo.res.perfiles.forEach(function (r, i) {
       r.porAngulo.forEach(function (pa) {
         var m = pa.ajuste.mejor, iv = A.intervalo(pa.inc.kts, pa.inc.dchi, 1);
-        t.push([ultimo.perfiles[i].id, ultimo.perfiles[i].x.length, isFinite(pa.angulo) ? pa.angulo : 90, (2 * m.a).toFixed(4), m.b.toFixed(5), m.x0.toFixed(3), m.kt.toFixed(4), iv.lo ? iv.lo.toFixed(4) : "", iv.hi ? iv.hi.toFixed(4) : "", pa.inc.rms.toFixed(5)].join(","));
+        t.push([celdaCsv(ultimo.perfiles[i].id), ultimo.perfiles[i].x.length, isFinite(pa.angulo) ? pa.angulo : 90, (2 * m.a).toFixed(4), m.b.toFixed(5), m.x0.toFixed(3), m.kt.toFixed(4), iv.lo ? iv.lo.toFixed(4) : "", iv.hi ? iv.hi.toFixed(4) : "", pa.inc.rms.toFixed(5)].join(","));
       });
     });
     var C = ultimo.res.combinado.percentiles, E = ultimo.edad;
@@ -359,7 +361,7 @@
     var t = ["perfil,distancia_m,elevacion_m,modelo_m,residuo_m"];
     ultimo.perfiles.forEach(function (p, i) {
       var m = ultimo.res.perfiles[i].central.ajuste.mejor, zm = D.perfil(p.x, { z0: m.z0, b: m.b, x0: m.x0, c: m.c, quiebre: m.quiebre, eventos: [{ a: m.a, kt: m.kt }] });
-      p.x.forEach(function (x, k) { t.push([p.id, x, p.z[k], zm[k].toFixed(4), (p.z[k] - zm[k]).toFixed(4)].join(",")); });
+      p.x.forEach(function (x, k) { t.push([celdaCsv(p.id), x, p.z[k], zm[k].toFixed(4), (p.z[k] - zm[k]).toFixed(4)].join(",")); });
     });
     descargar("perfil-modelo.csv", t.join("\n"), "text/csv");
   });

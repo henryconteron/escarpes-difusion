@@ -24,7 +24,7 @@ La ecuación 21 de Hanks et al. (1984), con la que calibraron κ = 1.1 m²/ka en
 ## Verificación
 
 ```
-node tests/pruebas.js            # 270 pruebas, ~45 s
+node tests/pruebas.js            # 277 pruebas, ~45 s
 node tests/pruebas.js --rapido   # sin la prueba de cobertura
 ```
 

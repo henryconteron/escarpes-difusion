@@ -76,7 +76,7 @@
     "</ul>",
 
     "<h3>11. Verificación</h3>",
-    "<p><code>node tests/pruebas.js</code> corre 270 pruebas (Node 18 o más nuevo; <code>--rapido</code> omite la de cobertura, que tarda unos 20 s):</p>",
+    "<p><code>node tests/pruebas.js</code> corre 277 pruebas (Node 18 o más nuevo; <code>--rapido</code> omite la de cobertura, que tarda unos 20 s):</p>",
     "<ul>",
     "<li><b>erf y erfc</b> contra la biblioteca matemática de Python en 22 valores: error relativo menor que 2·10⁻¹⁵ (erf) y 10⁻¹² (erfc).</li>",
     "<li><b>Solución analítica contra una numérica independiente</b> (diferencias finitas conservativas): diferencia máxima menor que 2·10⁻⁴ del desplazamiento en 12 casos con cara inclinada, pendientes lejanas positivas, negativas y nulas; con cara vertical, menor que 1 cm (el error del escalón en la malla). El esquema conserva la masa.</li>",
