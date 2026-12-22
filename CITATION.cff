@@ -1,0 +1,16 @@
+cff-version: 1.2.0
+message: "Si usas esta herramienta, cítala con estos datos."
+type: software
+title: "Edad de escarpes por difusión"
+authors:
+  - family-names: Conteron
+    given-names: Henry
+url: "https://henryconteron.github.io/escarpes-difusion/"
+repository-code: "https://github.com/henryconteron/escarpes-difusion"
+license: MIT
+abstract: "Datación morfológica de escarpes de falla y de terraza con el modelo de difusión: pegas un perfil topográfico, la página ajusta κt con su incertidumbre y lo convierte en edad con valores publicados de la difusividad κ."
+keywords:
+  - "paleosismología"
+  - "escarpes de falla"
+  - "difusión"
+  - "geomorfología tectónica"
