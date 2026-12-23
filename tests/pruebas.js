@@ -98,6 +98,22 @@ seccion("Solución analítica contra diferencias finitas");
   var s0 = 0, s1 = 0; for (i = 0; i < xs.length; i++) { s0 += z0[i]; s1 += o.z[i]; }
   cerca(s1 * dx, s0 * dx, 1e-6, "el esquema numérico conserva la masa");
 })();
+// Leyes no lineales: el paso de tiempo tiene que ser estable. Con el paso de antes (que
+// usaba g y no la derivada del flujo) salían dientes de sierra de 4 a 10 cm.
+[["andrews-bucknam", 1.5, 0.05, 0.7, 4], ["andrews-bucknam", 4, 0.1, 0.6, 20], ["andrews-bucknam", 3, 0.05, tan(35), 2],
+  ["roering", 1.5, 0.05, 0.7, 4], ["roering", 3, 0.05, tan(35), 2]].forEach(function (q) {
+  var dx = 0.2, xs = rango(-60, 60, dx), z0 = D.perfilInicial(xs, 0, q[2], 0, q[1], q[3]);
+  var z = D.integrar(z0, dx, [q[4]], { ley: q[0] })[0].z;
+  var fino = D.integrar(z0, dx, [q[4]], { ley: q[0], seguridad: 0.05 })[0].z, e = 0, sube = 0;
+  for (var i = 0; i < xs.length; i++) e = Math.max(e, Math.abs(z[i] - fino[i]));
+  // la pendiente crece hasta el centro y luego baja: sin oscilaciones
+  for (i = 2; i < xs.length; i++) {
+    var d2 = (z[i] - 2 * z[i - 1] + z[i - 2]) / dx;
+    if (Math.abs(xs[i - 1]) > dx && d2 * xs[i - 1] > 1e-6) sube++;
+  }
+  ok(e < 1e-3, q[0] + " a=" + q[1] + ": no depende del paso de tiempo (dif " + e.toExponential(1) + " m)");
+  ok(sube === 0, q[0] + " a=" + q[1] + ": sin oscilaciones");
+});
 // superposición de eventos
 (function () {
   var xs = rango(-30, 30, 0.7), c = tan(33);

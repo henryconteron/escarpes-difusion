@@ -154,25 +154,36 @@
     };
     return function () { return 1; };
   }
+  // Derivada del flujo, d(g·S)/dS: es la difusividad efectiva que limita el paso de tiempo.
+  // No basta con g: en Andrews y Bucknam es 1 + 15S², hasta tres veces mayor.
+  function difusividad(nombre, Sc) {
+    if (nombre === "andrews-bucknam") return function (S) { return 1 + 15 * S * S; };
+    if (nombre === "roering") return function (S) {
+      var r2 = (S / Sc) * (S / Sc), den = 1 - r2;
+      return den > 0.01 ? (1 + r2) / (den * den) : 100;
+    };
+    return function () { return 1; };
+  }
 
   // z0: array inicial en malla con paso dx. Devuelve instantáneas en los τ pedidos (ordenados).
   function integrar(z0, dx, taus, opciones) {
     opciones = opciones || {};
     var g = leyTransporte(opciones.ley || "lineal", opciones.Sc || 1.25);
+    var dg = difusividad(opciones.ley || "lineal", opciones.Sc || 1.25);
     var n = z0.length, z = Float64Array.from(z0), q = new Float64Array(n + 1);
     var bIzq = (z0[1] - z0[0]) / dx, bDer = (z0[n - 1] - z0[n - 2]) / dx;
     var salida = [], t = 0, j = 0, seguridad = opciones.seguridad || 0.4;
     var orden = taus.slice().sort(function (p, r) { return p - r; });
     while (j < orden.length) {
       // flujos en las caras internas
-      var gmax = 1, i, S;
+      var dmax = 1, i, S;
       for (i = 1; i < n; i++) {
         S = (z[i] - z[i - 1]) / dx;
-        var gi = g(S); if (gi > gmax) gmax = gi;
-        q[i] = -gi * S;
+        var di = dg(S); if (di > dmax) dmax = di;
+        q[i] = -g(S) * S;
       }
       q[0] = -g(bIzq) * bIzq; q[n] = -g(bDer) * bDer;
-      var dt = seguridad * dx * dx / gmax;
+      var dt = seguridad * dx * dx / dmax;      // explícito: estable si dt·dmax/dx² ≤ 0.5
       if (t + dt >= orden[j]) dt = orden[j] - t;
       if (dt > 0) for (i = 0; i < n; i++) z[i] -= dt / dx * (q[i + 1] - q[i]);
       t += dt;
