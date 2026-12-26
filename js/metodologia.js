@@ -51,7 +51,7 @@
 
     "<h3>7. De κt a edad: la difusividad κ</h3>",
     "<p>La edad es " + i("t = (\\kappa t - \\kappa t_{DEM})/\\kappa") + ". Se calcula por Monte Carlo (30 000 muestras): " + i("\\kappa t") + " sale de su distribución y κ de una lognormal cuyo intervalo de 95 % es el rango que pongas, o de una normal truncada en cero si das media y desviación. La edad resultante incluye ambas incertidumbres.</p>",
-    "<div class='tabla'><table><thead><tr><th>Lugar</th><th class='num'>κ (m²/ka)</th><th>Cómo se obtuvo</th><th>Fuente</th></tr></thead><tbody>",
+    "<div class='tabla' tabindex='0' role='region' aria-label='Tabla, se desliza de lado'><table><thead><tr><th>Lugar</th><th class='num'>κ (m²/ka)</th><th>Cómo se obtuvo</th><th>Fuente</th></tr></thead><tbody>",
     "<tr><td>Línea de costa Bonneville, Utah</td><td class='num'>1.1</td><td>κt = 16 m² con su ec. 21 (α = 0.6, β = 0.1), edad 14–15 ka ¹⁴C; ±50 %</td><td>Hanks et al. (1984)</td></tr>",
     "<tr><td>La misma, coherente con esta herramienta</td><td class='num'>≈ 1.3</td><td>κt = 23.0 m² con la solución exacta (sección 2), edad calibrada ≈ 18 ka (Miller et al., 2013); ±50 %. <b>Calculado aquí</b>, no publicado</td><td>—</td></tr>",
     "<tr><td>Escarpes holocenos, zonas áridas</td><td class='num'>1–6</td><td>recopilación</td><td>Avouac (1993)</td></tr>",
@@ -61,12 +61,18 @@
     "<p><b>Advertencias sobre κ.</b> κ no es una constante universal: depende del clima, la vegetación, el tamaño de grano y la cohesión. Pierce y Colman (1986) encontraron que el coeficiente de degradación crece hasta diez veces con la altura del escarpe y es 2 a 5 veces mayor en laderas que miran al sur que en las que miran al norte (hemisferio norte); Pelletier et al. (2006), con el ajuste del perfil completo, no vieron efecto de la orientación en la línea Bonneville. Andrews y Bucknam (1987) encontraron que κ depende de la pendiente del abanico (grano). El clima también cambia en el tiempo: un escarpe de 15 ka vivió una transición glacial-interglacial. Casi todas las calibraciones son de zonas áridas o semiáridas; en clima húmedo y con vegetación densa, como la Amazonía o el piedemonte andino, los procesos dominantes (flujo superficial, deslizamientos, bioturbación) pueden no ser difusivos y κ puede ser mucho mayor. Allí la edad absoluta con un κ ajeno no es confiable: sirve para <b>comparar</b> escarpes de la misma zona (κt relativo) o, mejor, calibrar κ con un escarpe o una terraza datada en la misma unidad.</p>",
 
     "<h3>8. Método de pendiente y desplazamiento</h3>",
-    "<p>La segunda pestaña usa solo el desplazamiento y la pendiente máxima: cada escarpe da un " + i("\\kappa t") + " invirtiendo la fórmula de la sección 2. Es el método gráfico de Bucknam y Anderson (1979) y de Hanks et al. (1984). Hanks y Andrews (1989) mostraron que la pendiente lejana tiene un efecto de primer orden y que hay que restarla, por eso el eje vertical es " + i("\\theta_{\\max} - \\theta_b") + ". Pelletier et al. (2006) encontraron que invertir la pendiente perfil por perfil sobreestima la edad de escarpes jóvenes y altos, y que el ajuste del perfil completo es el más exacto. Las curvas de Hanks et al. (1984, fig. 11) se dibujan con su propia ecuación 21.</p>",
+    "<p>La sección «La pendiente» usa solo el desplazamiento y la pendiente máxima: cada escarpe da un " + i("\\kappa t") + " invirtiendo la fórmula de la sección 2. Es el método gráfico de Bucknam y Anderson (1979) y de Hanks et al. (1984). Hanks y Andrews (1989) mostraron que la pendiente lejana tiene un efecto de primer orden y que hay que restarla, por eso el eje vertical es " + i("\\theta_{\\max} - \\theta_b") + ". Pelletier et al. (2006) encontraron que invertir la pendiente perfil por perfil sobreestima la edad de escarpes jóvenes y altos, y que el ajuste del perfil completo es el más exacto. Las curvas de Hanks et al. (1984, fig. 11) se dibujan con su propia ecuación 21.</p>",
 
     "<h3>9. Difusión no lineal</h3>",
     "<p>Andrews y Bucknam (1987) mostraron que las líneas de costa de Bonneville y Lahontan se ajustan mejor con un transporte que crece más rápido que la pendiente, " + i("q = -k_0(1+5S^2)S") + ". Roering et al. (1999) propusieron " + i("q = -KS/[1-(S/S_c)^2]") + " para laderas. Con estas leyes la forma cambia (los escarpes altos se degradan más rápido) y κ de la difusión lineal no sirve. Pelletier et al. (2006), en cambio, encontraron que la difusión lineal basta hasta 20 m de altura en la línea Bonneville. La página integra la ley de Andrews y Bucknam con diferencias finitas (esquema conservativo explícito, paso " + i("\\Delta t \\le 0.4\\,\\Delta x^2/D_{\\max}") + ", con " + i("D = 1+15S^2") + ", la derivada del flujo respecto de la pendiente) con la geometría del ajuste lineal y compara el RMS. Es un diagnóstico de la forma, no una edad.</p>",
 
-    "<h3>10. Supuestos y límites</h3>",
+    "<h3>10. Las fichas, el corte y el informe</h3>",
+    "<p>Las fichas y las secciones completas son dos vistas de los mismos datos, con el mismo orden, nombre y color. El corte de las fichas dibuja la solución de la sección 2 con los valores que pones; no es una ilustración a mano. Su escala vertical puede estar exagerada, y el informe dice cuánto.</p>",
+    "<p>En la ficha «La pendiente», el efecto de un grado más o menos se calcula repitiendo la fórmula de la sección 8 con ese ángulo. La edad que sale de la pendiente solo incluye la incertidumbre de κ, no la de tus medidas. Los años se redondean a dos cifras.</p>",
+    "<p>Si no hay un κ publicado para un lugar como el tuyo, la herramienta no da años: deja κt, que sirve para ordenar escarpes de la misma zona y el mismo material.</p>",
+    "<p>El informe separa los resultados, lo que se supuso, lo que no cuadra y lo que falta, y cita solo los trabajos usados. «El tiempo» es un modelo para explorar y no entra en él.</p>",
+
+    "<h3>11. Supuestos y límites</h3>",
     "<ul>",
     "<li>Transporte limitado por la difusión, sin erosión ni depósito por agua en la base (un río o un abanico que corta o entierra el pie invalida el ajuste) y material homogéneo.</li>",
     "<li>Perfil perpendicular al escarpe. Un perfil oblicuo con ángulo " + i("\\phi") + " respecto de la normal estira las distancias por " + i("1/\\cos\\phi") + " y multiplica " + i("\\kappa t") + " por " + i("1/\\cos^2\\phi") + " (13 % a 20°).</li>",
@@ -75,8 +81,8 @@
     "<li>Los perfiles de campo deben llegar lejos a ambos lados para que la pendiente lejana quede bien definida: la página avisa si un lado no alcanza " + i("d + 4\\sqrt{\\kappa t}") + ".</li>",
     "</ul>",
 
-    "<h3>11. Verificación</h3>",
-    "<p><code>node tests/pruebas.js</code> corre 277 pruebas (Node 18 o más nuevo; <code>--rapido</code> omite la de cobertura, que tarda unos 20 s):</p>",
+    "<h3>12. Verificación</h3>",
+    "<p><code>node tests/pruebas.js</code> corre 312 pruebas (Node 18 o más nuevo; <code>--rapido</code> omite la de cobertura, que tarda unos 20 s):</p>",
     "<ul>",
     "<li><b>erf y erfc</b> contra la biblioteca matemática de Python en 22 valores: error relativo menor que 2·10⁻¹⁵ (erf) y 10⁻¹² (erfc).</li>",
     "<li><b>Solución analítica contra una numérica independiente</b> (diferencias finitas conservativas): diferencia máxima menor que 2·10⁻⁴ del desplazamiento en 12 casos con cara inclinada, pendientes lejanas positivas, negativas y nulas; con cara vertical, menor que 1 cm (el error del escalón en la malla). El esquema conserva la masa.</li>",
@@ -86,6 +92,7 @@
     "<li><b>Cobertura de los intervalos</b> con 120 perfiles sintéticos por caso: con ruido blanco, el intervalo de 68 % contiene al valor verdadero en ~73 % de los casos y el de 95 % en ~96 %. Con ruido correlacionado (media móvil de 5.5 m) y sin corregir, solo en 16 % y 33 %: los intervalos son falsamente angostos. Con la longitud de correlación puesta, 61 % y 88 %. Por eso conviene declararla para perfiles suavizados o de DEM.</li>",
     "<li><b>DEM:</b> un escarpe de κt = 12 m² muestreado como DEM de 5 m e interpolado da ≈ 14–15 m², cerca de 12 + Δ²/8 = 15.1 m².</li>",
     "<li><b>Conversiones publicadas:</b> Bonneville 16 m²/14.5 ka = 1.1 m²/ka; Drum Mountains κt = 6 m² con κ = 1.1 da 5.5 ka, dentro del rango de 3.6–5.7 ka de Hanks et al. (1984); los tres acantilados de la tabla 1 de Hanks et al. (1984) dan κt/edad ≈ 11 m²/ka; Hotan 33/10 = 3.3 m²/ka.</li>",
+    "<li><b>Corte de las fichas:</b> la línea dibujada se aparta menos de 2 cm de la solución analítica con κt de 0.5, 12 y 80 m².</li>",
     "<li>Lectura de archivos: cabeceras, coma decimal, varios perfiles, proyección de x, y y de longitud y latitud.</li>",
     "</ul>",
     "<p><b>Qué no está verificado.</b> No se pudo validar con perfiles reales medidos de escarpes con edad independiente: los datos de los artículos están en figuras, no en tablas, y las fuentes abiertas que se probaron (un DEM público de 10 m en Utah) no tienen resolución suficiente. Tampoco se pudo leer el texto completo de Avouac (1993) ni de Pelletier et al. (2006): de ellos se usan sus resúmenes. Si tienes perfiles de campo de un escarpe o terraza datada, son la mejor prueba.</p>",
@@ -114,7 +121,7 @@
   function pintar(cont) {
     cont.innerHTML = HTML;
     if (typeof katex === "undefined") return;
-    cont.querySelectorAll("[data-tex]").forEach(function (e) { try { katex.render(e.getAttribute("data-tex"), e, { displayMode: true, throwOnError: false }); } catch (x) { e.textContent = e.getAttribute("data-tex"); } });
+    cont.querySelectorAll("[data-tex]").forEach(function (e) { try { katex.render(e.getAttribute("data-tex"), e, { displayMode: true, throwOnError: false }); } catch (x) { e.textContent = e.getAttribute("data-tex"); } var d = e.querySelector(".katex-display"); if (d) d.tabIndex = 0; });
     cont.querySelectorAll("[data-texi]").forEach(function (e) { try { katex.render(e.getAttribute("data-texi"), e, { throwOnError: false }); } catch (x) { e.textContent = e.getAttribute("data-texi"); } });
   }
   root.Metodologia = { pintar: pintar };

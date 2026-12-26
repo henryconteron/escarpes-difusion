@@ -4,6 +4,14 @@ Herramienta web para estimar la edad morfológica de un escarpe de falla o de te
 
 Página: https://henryconteron.github.io/escarpes-difusion/
 
+## Cómo se usa
+
+La página abre con cinco fichas: el perfil, la pendiente, el clima, la edad y el tiempo. Eliges lo que tienes, respondes una pregunta y ves el corte de tu escarpe con la forma que da el modelo. Con un perfil, o solo con el salto y la pendiente más fuerte, ya sale un resultado.
+
+«Más detalle» abre la misma sección completa con los mismos datos y «Menos detalle» vuelve a la ficha. Al inicio puedes poner el nombre de la falla y el sitio. El informe se arma con lo que haya: resultados, qué se supuso, qué no cuadra, qué falta y las referencias usadas, en PDF o texto.
+
+Si no hay un κ publicado para un lugar como el tuyo, por ejemplo en clima húmedo, la herramienta no inventa años: deja κt para comparar escarpes de la misma zona.
+
 ## Qué hace
 
 - Ajuste del perfil completo con la solución analítica de la difusión para un escarpe con cara inicial vertical (Hanks et al., 1984) o inclinada al ángulo de reposo (solución exacta por convolución), con pendiente lejana y, si hace falta, pendientes distintas arriba y abajo.
@@ -15,7 +23,7 @@ Página: https://henryconteron.github.io/escarpes-difusion/
 - Modelo directo para ver cómo se degrada un escarpe, con comparación con difusión no lineal (Andrews y Bucknam, 1987).
 - Lee CSV, TSV, punto y coma o espacios; distancia y elevación, x-y-z o longitud-latitud-elevación (se proyectan). Exporta la figura en PNG o SVG, los resultados y el perfil modelado en CSV, y un enlace con los datos.
 
-La pestaña **Metodología** tiene las ecuaciones, los supuestos, la verificación y las referencias con DOI.
+La sección **Cómo se calcula** tiene las ecuaciones, los supuestos, la verificación y las referencias con DOI.
 
 ## Un punto importante sobre κ
 
@@ -24,13 +32,13 @@ La ecuación 21 de Hanks et al. (1984), con la que calibraron κ = 1.1 m²/ka en
 ## Verificación
 
 ```
-node tests/pruebas.js            # 277 pruebas, ~45 s
+node tests/pruebas.js            # 312 pruebas, ~45 s
 node tests/pruebas.js --rapido   # sin la prueba de cobertura
 ```
 
 Incluye: erf contra Python; la solución analítica contra un integrador numérico independiente; la equivalencia con la ecuación 21 de Hanks; recuperación de parámetros en perfiles sintéticos (uno y dos eventos, varios perfiles, quiebre de pendiente, DEM); cobertura de los intervalos de confianza con ruido blanco y correlacionado; conversiones de los valores publicados; lectura de archivos. Necesita Node 18 o más nuevo.
 
-No se pudo validar con perfiles reales medidos de escarpes de edad conocida: ver la sección 11 de la metodología.
+No se pudo validar con perfiles reales medidos de escarpes de edad conocida: ver la sección 12 de «Cómo se calcula».
 
 ## Archivos
 
@@ -42,9 +50,13 @@ js/perfil.js          lectura de perfiles
 js/kappa.js           valores de κ con sus fuentes
 js/ejemplos.js        perfiles sintéticos de ejemplo
 js/graficos.js        gráficos SVG y exportación
-js/app.js             interfaz
+js/app.js             secciones completas
+js/paisaje.js         corte del escarpe, con la solución del modelo
+js/fichas.js          inicio y fichas
+js/informe.js         informe
 js/trabajador.js      cálculo en segundo plano (Web Worker)
-js/metodologia.js     pestaña de metodología
+js/metodologia.js     texto de «Cómo se calcula»
+vendor/letras/        letras Fredoka y Nunito Sans
 vendor/katex/         KaTeX para las ecuaciones (MIT)
 vendor/nucleo/        geo-nucleo, funciones comunes con mis otras herramientas (MIT; no se edita aquí)
 tests/                pruebas
@@ -52,7 +64,7 @@ tests/                pruebas
 
 ## Licencia
 
-Código bajo licencia [MIT](LICENSE). KaTeX bajo su propia licencia MIT (`vendor/katex/LICENSE`). Los ejemplos son sintéticos, generados por la propia herramienta.
+Código bajo licencia [MIT](LICENSE). KaTeX bajo su propia licencia MIT (`vendor/katex/LICENSE`). Las letras Fredoka y Nunito Sans llevan licencia SIL OFL 1.1 (`vendor/letras/`). Los ejemplos son sintéticos, generados por la propia herramienta.
 
 ## Límites
 
@@ -65,4 +77,4 @@ Difusión lineal en un perfil 2D perpendicular al escarpe, material homogéneo, 
 
 ## Citar y cambios
 
-Los datos para citar están en [CITATION.cff](CITATION.cff) (GitHub los muestra en «Cite this repository») y los cambios, en [CHANGELOG.md](CHANGELOG.md). Cada cambio corre las pruebas de cálculo y `node tests/pagina.mjs`, que abre la página en Chrome y recorre todas las pestañas (necesita Node 22, sin instalar nada más).
+Los datos para citar están en [CITATION.cff](CITATION.cff) (GitHub los muestra en «Cite this repository») y los cambios, en [CHANGELOG.md](CHANGELOG.md). Cada cambio corre las pruebas de cálculo y `node tests/pagina.mjs`, que abre la página en Chrome y recorre todas las secciones, las fichas y el informe (necesita Node 22, sin instalar nada más). `node tests/version.cjs` comprueba que la página pide sus archivos con la huella de su contenido; después de cambiar un `.js` o el `.css` se actualiza con `node tests/version.cjs --poner`.

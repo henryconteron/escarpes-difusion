@@ -44,6 +44,14 @@
       ref: "Hanks et al. (1984)"
     },
     {
+      id: "ninguno",
+      nombre: "No hay un κ para mi zona: dejar solo κt",
+      kappa: null,
+      texto: "Sin una difusividad κ de un lugar parecido no hay edad en años. κt sirve igual para ordenar escarpes de la misma zona y el mismo material: el de mayor κt es el más viejo.",
+      clima: "Clima húmedo, como la Amazonía o el piedemonte andino: los valores publicados que reúne esta herramienta son de zonas áridas o mediterráneas y darían edades demasiado viejas.",
+      ref: ""
+    },
+    {
       id: "propio",
       nombre: "Mi propio valor o rango",
       kappa: { modo: "rango", min: 1, max: 5 },

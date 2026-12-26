@@ -227,7 +227,7 @@ cerca(6 / 1.1, 5.45, 0.01, "Hanks et al. (1984): Drum Mountains κt 6 m² / 1.1 
 [[1200, 105], [2500, 230], [4100, 370]].forEach(function (q) { cerca(q[0] / q[1], 11, 0.5, "Hanks et al. (1984), tabla 1, acantilado de " + q[1] + " ka: κt/edad ≈ 11 m²/ka"); });
 cerca(33 / 10, 3.3, 1e-12, "Avouac y Peltzer (1993): τ 33 m² / 10 ka = 3.3 m²/ka");
 cerca(23.04 / 18, 1.28, 0.005, "Bonneville coherente con la fórmula exacta: 23.0 m² / 18 ka ≈ 1.28 m²/ka");
-ok(K.every(function (k) { return k.kappa && k.texto; }), "todos los valores de κ tienen texto");
+ok(K.every(function (k) { return k.texto && (k.kappa || k.id === "ninguno"); }), "todos los valores de κ tienen texto");
 ok(K[0].kappa.min === 0.64 && K[0].kappa.max === 1.92, "preset Bonneville exacto: 1.28 ± 50 %");
 
 // ------------------------------------------------------------------ 8. lectura de perfiles
@@ -279,6 +279,29 @@ seccion("Lectura de perfiles");
   [["1.2, 8.0, 0.060", "1.2|8|0.06"], ["1,2; 8,0; 0,060", "1.2|8|0.06"], ["1,2 8,0 0,060", "1.2|8|0.06"], ["-1.2 8", "1.2|8|0"], ["# nota\n2, 12.5, 0.045 # E1", "2|12.5|0.045"]]
     .forEach(function (c) { ok(m(c[0]) === c[1], "medición «" + c[0] + "»: " + m(c[0])); });
   ["1,2, 8,0, 0,060", "1.2", "1.2; 8°x; 0", "1,2,8,0,0,06"].forEach(function (t) { ok(m(t) === "malas 1", "medición «" + t + "» se rechaza: " + m(t)); });
+})();
+
+// ------------------------------------------------------------------ dibujo del escarpe y κ
+seccion("dibujo del escarpe con la forma del modelo");
+(function () {
+  var S = require(path.join(__dirname, "../js/paisaje.js"));
+  function base(x) { return Object.assign({ w: 500, h: 330, a: 1.5, b: 0.05, c: tan(33), kt: 12, letra: 14 }, x); }
+  function linea(s) { return /<path d='M([^']+)' fill='none' stroke='#1c1a3a' stroke-width='3.4'/.exec(s)[1].split(/[ML]/).filter(Boolean).map(function (q) { return q.trim().split(" ").map(Number); }); }
+  // La línea dibujada es la solución de js/difusion.js, no una curva aproximada.
+  [0.5, 12, 80].forEach(function (kt) {
+    var r = S.escena(base({ kt: kt, ancho: 20 })), l = linea(r.svg), xs = l.map(function (q) { return q[0] / 500 * 40 - 20; }), z = D.perfil(xs, { z0: 0, b: 0.05, x0: 0, c: tan(33), eventos: [{ a: 1.5, kt: kt }] });
+    var ey = (l[0][1] - l[l.length - 1][1]) / (z[z.length - 1] - z[0]), peor = 0;
+    l.forEach(function (q, i) { peor = Math.max(peor, Math.abs((l[0][1] - q[1]) / ey - (z[i] - z[0]))); });
+    ok(peor < 0.02, "la línea dibujada con κt " + kt + " se aparta " + peor + " m del modelo");
+    rel(r.exageracion, ey / (500 / 40), 0.01, "exageración vertical declarada");
+  });
+  var svg = S.escena(base({ original: true, salto: "3 m", angulo: "17°", lugar: "humedo" })).svg;
+  ok(!/NaN|undefined|Infinity/.test(svg) && svg.indexOf("3 m") > 0 && svg.indexOf("17°") > 0, "escena completa sin valores rotos");
+  [{ c: Infinity }, { a: -1.5 }, { b: 0 }, { b: -0.1 }, { kt: 1e-6 }, { kt: 5000 }, { a: 15, kt: 3 }].forEach(function (x) { ok(!/NaN|undefined|Infinity/.test(S.escena(base(Object.assign({ original: true, salto: "x", angulo: "y" }, x))).svg), "escena con " + JSON.stringify(x)); });
+  var p = P.leer(E.generar("uno").texto).perfiles[0], m = A.ajustarPerfil(p.x, p.z, { angulos: [33] }).central.ajuste.mejor;
+  svg = S.escena({ w: 500, h: 330, a: m.a, letra: 14, datos: { x: p.x, z: p.z }, original: true, par: { z0: m.z0, b: m.b, x0: m.x0, c: m.c, eventos: [{ a: m.a, kt: m.kt }] } }).svg;
+  ok((svg.match(/<circle/g) || []).length > 15 && !/NaN/.test(svg), "escena con un perfil medido");
+  ok(K.every(function (k) { return k.kappa === null ? k.id === "ninguno" : k.kappa.modo === "normal" ? k.kappa.media > 0 && k.kappa.sd > 0 : k.kappa.min > 0 && k.kappa.max > k.kappa.min; }), "κ de referencia: solo «ninguno» queda sin valor");
 })();
 
 console.log("\n" + (total - fallas) + " de " + total + " pruebas OK" + (fallas ? ", " + fallas + " fallaron" : ""));

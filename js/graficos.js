@@ -3,8 +3,8 @@
 (function (root) {
   "use strict";
   var NS = "http://www.w3.org/2000/svg";
-  var ANCHO = 720;
-  var M = { izq: 66, der: 18, arr: 16, aba: 46 };
+  var ANCHO_MAX = 720;
+  var MARGEN = { izq: 66, der: 18, arr: 16, aba: 46 };
 
   function el(tag, attrs, padre, texto) {
     var e = document.createElementNS(NS, tag);
@@ -22,9 +22,9 @@
     for (var v = Math.ceil(d0 / p) * p; v <= d1 + p * 1e-9; v += p) out.push(Math.abs(v) < p * 1e-9 ? 0 : v);
     return out;
   }
-  function marcasLog(d0, d1) {
+  function marcasLog(d0, d1, corto) {
     var out = [], e0 = Math.floor(Math.log10(d0)), e1 = Math.ceil(Math.log10(d1));
-    var dec = e1 - e0, mult = dec <= 2 ? [1, 2, 5] : (dec <= 4 ? [1, 3] : [1]);
+    var dec = e1 - e0, mult = corto && dec > 2 ? [1] : dec <= 2 ? [1, 2, 5] : (dec <= 4 ? [1, 3] : [1]);
     for (var e = e0; e <= e1; e++) mult.forEach(function (m) { var v = m * Math.pow(10, e); if (v >= d0 * 0.999 && v <= d1 * 1.001) out.push(v); });
     return out;
   }
@@ -49,7 +49,9 @@
            lineasH:[{y, clase, texto}], lineasV:[{x, clase, texto}], bandas:[{x0, x1, clase}],
            leyenda: "arriba-izq" | "arriba-der" | "abajo-der" | false, notaEsquina } */
   function grafico(cont, opc) {
-    cont.innerHTML = "";
+    cont.innerHTML = ""; cont.graficoOpc = opc;
+    // En pantallas angostas el dibujo es más angosto, no más chico: así las letras se leen.
+    var ANCHO = opc.ancho || Math.max(330, Math.min(ANCHO_MAX, cont.clientWidth || ANCHO_MAX)), corto = ANCHO < 520, M = corto ? { izq: 54, der: 10, arr: 14, aba: 46 } : MARGEN;
     var alto = opc.alto || 340;
     var svg = el("svg", { viewBox: "0 0 " + ANCHO + " " + alto, role: "img", class: "grafico", preserveAspectRatio: "xMidYMid meet", xmlns: NS }, cont);
     if (opc.titulo) el("title", {}, svg, opc.titulo);
@@ -64,7 +66,7 @@
     function sy(v) { return L.y0 + (v - ey[0]) / (ey[1] - ey[0]) * (L.y1 - L.y0); }
     // ejes
     var g = el("g", {}, svg);
-    (opc.logX ? marcasLog(ex[0], ex[1]) : marcas(ex[0], ex[1], 8)).forEach(function (v) {
+    (opc.logX ? marcasLog(ex[0], ex[1], corto) : marcas(ex[0], ex[1], corto ? 4 : 8)).forEach(function (v) {
       var x = sx(v);
       el("line", { x1: x, x2: x, y1: L.y0, y2: L.y1, class: "rejilla" }, g);
       el("text", { x: x, y: L.y0 + 16, "text-anchor": "middle", class: "etiqueta" }, g, fmt(v));
@@ -162,5 +164,15 @@
     img.src = url;
   }
 
-  root.Graficos = { grafico: grafico, svgTexto: svgTexto, aPNG: aPNG, fmt: fmt };
+  // Los que ya están dibujados, al ancho actual de su caja.
+  function redibujar() { document.querySelectorAll(".grafico-cont").forEach(function (c) { if (c.graficoOpc && c.clientWidth && c.firstChild) grafico(c, c.graficoOpc); }); }
+  // Para exportar: siempre al ancho completo, se vea como se vea en la pantalla.
+  function completo(cont) {
+    if (!cont.graficoOpc || !cont.firstChild) return null;
+    var opc = Object.assign({}, cont.graficoOpc, { ancho: ANCHO_MAX }), caja = document.createElement("div");
+    caja.style.cssText = "position:absolute;left:-9999px;width:" + ANCHO_MAX + "px"; document.body.appendChild(caja);
+    var svg = grafico(caja, opc).svg; setTimeout(function () { caja.remove(); }, 0); return svg;
+  }
+
+  root.Graficos = { redibujar: redibujar, completo: completo, grafico: grafico, svgTexto: svgTexto, aPNG: aPNG, fmt: fmt };
 })(this);

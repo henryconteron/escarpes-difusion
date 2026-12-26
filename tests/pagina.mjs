@@ -1,6 +1,6 @@
 // Prueba de la página completa en Chrome sin ventana. No necesita instalar nada: solo Node 22 y Chrome.
 // Uso: node tests/pagina.mjs   (CHROME=/ruta/al/navegador si no lo encuentra)
-// Recorre todas las pestañas en escritorio y en celular y falla si hay errores de JavaScript, archivos
+// Recorre todas las secciones, las fichas y el informe en escritorio y en celular y falla si hay errores de JavaScript, archivos
 // propios que no cargan, bloqueos de la política de seguridad o contenido más ancho que la pantalla.
 // Los servicios externos (mapas de fondo, USGS…) pueden fallar sin que falle la prueba.
 import { createServer } from "node:http";
@@ -51,7 +51,7 @@ ws.onmessage = ({ data }) => {
 const pedir = (method, params = {}, sessionId) => new Promise((ok, mal) => { espera.set(++numero, [ok, mal]); ws.send(JSON.stringify({ id: numero, method, params, sessionId })); });
 const pausa = (ms) => new Promise((r) => setTimeout(r, ms));
 
-const fallos = []; let pestanas = 0;
+const fallos = []; let pestanas = 0, fichas = 0;
 async function revisar(nombre, ancho, alto, movil) {
   const { targetId } = await pedir("Target.createTarget", { url: "about:blank" });
   const { sessionId: s } = await pedir("Target.attachToTarget", { targetId, flatten: true });
@@ -81,6 +81,74 @@ async function revisar(nombre, ancho, alto, movil) {
     const x = await sobra();
     if (x > 1) fallos.push(`${nombre}: «${cual}» se sale ${x} px de la pantalla`);
   }
+  // Mismo orden, nombre y color en las fichas y en las secciones completas.
+  const mismo = await evaluar(`(() => {
+    Escarpes.vista('inicio', 'inicio');
+    const t = [...document.querySelectorAll('[data-ficha]')], b = [...document.querySelectorAll('.pestanas button')].slice(0, t.length), hex = (e, v) => getComputedStyle(e).getPropertyValue(v).trim();
+    const n = t.map((x) => x.querySelector('.ficha-nombre').textContent + hex(x, '--tono')).join(), m = b.map((x) => x.textContent + hex(x, '--t')).join();
+    return t.length === 5 && n === m ? '' : n + ' / ' + m;
+  })()`);
+  if (mismo) fallos.push(nombre + ": las fichas y las secciones no coinciden: " + mismo);
+  // Recorrido desde cero, con toques reales: un dato, informe, perfil, clima, edad, ida y vuelta, «atrás» y textos hostiles.
+  const mal = await evaluar(`(async () => {
+    const e = (ms) => new Promise((x) => setTimeout(x, ms)), id = (x) => document.getElementById(x), v = id('vista-ficha'), malas = [], X = Escarpes;
+    const vista = () => document.body.dataset.vista, res = () => v.querySelector('.f-res').textContent.replace(/\\s+/g, ' ').trim(), hoja = () => id('hoja').textContent;
+    const clic = async (s, r) => { const b = (r || document).querySelector(s); if (!b) throw new Error('falta ' + s); b.click(); await e(60); };
+    const pon = async (s, x) => { const i = v.querySelector(s); if (!i) throw new Error('falta ' + s); i.value = x; i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true })); await e(50); };
+    const espero = (c, t) => { if (!c) malas.push(t); };
+    const ajuste = async () => { for (let i = 0; i < 300 && !X.ultimo(); i++) await e(50); await e(80); if (!X.ultimo()) throw new Error('el ajuste no terminó: ' + X.fallo()); };
+    const abre = async (k) => { await clic('#v-inicio'); await clic('[data-ficha=' + k + ']'); };
+    for (const k of Fichas.lista) { await abre(k); espero(document.documentElement.scrollWidth <= innerWidth + 1, 'la ficha vacía ' + k + ' se sale'); espero(!/NaN|undefined|null|Infinity/.test(v.innerHTML), 'ficha vacía ' + k + ' con valores rotos'); }
+    Informe.abrir(); await e(60); espero(/Todavía no hay datos/.test(hoja()) && id('n-pdf').disabled, 'informe sin datos');
+    // Dos medidas: salto y pendiente. Sin clima no hay años.
+    await abre('pendiente'); await pon('#c-salto', '3'); espero(/Falta la pendiente/.test(res()), 'con solo el salto: ' + res());
+    await pon('#c-pendiente', '16,8'); espero(/κt/.test(res()) && id('s-texto').value.trim() === '3, 16.8, 0', 'la medida pasa a la sección completa: ' + id('s-texto').value);
+    await pon('#c-terreno', '2,75'); const ktp = X.mediciones().mediana; espero(ktp > 9.5 && ktp < 10.5, 'κt de la medida: ' + ktp);
+    await abre('edad'); espero(/Falta el clima/.test(res()), 'sin clima: ' + res());
+    Informe.abrir(); await e(60); espero(/Elegir el clima/.test(hoja()) && !/años.*de probabilidad/.test(hoja()) && !id('n-pdf').disabled, 'informe con una sola medida');
+    await abre('clima'); await clic('[data-clima=ninguno]', v); await abre('edad'); espero(/Sin edad en años/.test(res()), 'clima húmedo sin κ: ' + res());
+    await abre('clima'); await clic('[data-clima=avouac93]', v); espero(/1.00 a 6.00/.test(res()), 'κ elegido: ' + res()); await clic('.f-mas [data-paso=edad]', v);
+    const E1 = X.resultado().E; espero(/años/.test(res()) && Math.abs(E1.mediana - ktp / Math.sqrt(6)) < 0.15, 'edad con la pendiente: ' + E1.mediana + ' ' + res());
+    // Otra medida y quitarla.
+    await abre('pendiente'); await clic('[data-otra]', v); await pon('#c-salto', '6'); await pon('#c-pendiente', '25,1'); espero(X.mediciones().filas.length === 2, 'segunda medida'); await clic('[data-quita]', v); espero(X.mediciones().filas.length === 1, 'quitar una medida: ' + id('s-texto').value);
+    // El deslizador escribe el mismo dato.
+    const r = v.querySelector('[data-control=salto] input[type=range]'); r.value = 500; r.dispatchEvent(new Event('input', { bubbles: true })); await e(40); espero(+v.querySelector('#c-salto').value === X.mediciones().filas[0].d.dosA, 'el deslizador y el número no coinciden');
+    r.value = 541; r.dispatchEvent(new Event('input', { bubbles: true })); r.dispatchEvent(new Event('change', { bubbles: true })); await pon('#c-salto', '3');
+    // Perfil pegado.
+    await abre('perfil'); await pon('.f-pega', Ejemplos.generar('uno').texto.replace('0,96.066', '0,96.07')); X.alDia(); await ajuste();
+    espero(/2.99/.test(res()) && /12/.test(res()), 'perfil: ' + res()); espero(!v.querySelector('.f-ej'), 'un perfil propio marcado como ejemplo');
+    await abre('edad'); espero(v.querySelectorAll('[data-fuente]').length === 2 && X.fuente() === 'perfil', 'dos orígenes de κt');
+    await clic('.f-mas [data-detalle]', v); espero(vista() === 'detalle' && location.hash === '#edad' && /ka/.test(id('t-cifras').textContent), 'más detalle de la edad');
+    await clic('#edad [data-menos]'); espero(location.hash === '#ficha-edad', 'menos detalle vuelve a su ficha');
+    history.back(); await e(250); espero(location.hash === '#edad' && vista() === 'detalle', 'atrás vuelve al detalle: ' + location.hash); history.back(); await e(250); espero(location.hash === '#ficha-edad' && vista() === 'ficha', 'atrás vuelve a la ficha: ' + location.hash);
+    // El tiempo no entra al informe y comparte los datos con su sección.
+    await abre('tiempo'); await pon('#c-edad', '12000'); espero(+id('f-edad').value === 12, 'la edad del modelo pasa a su sección: ' + id('f-edad').value);
+    // Informe completo con texto hostil.
+    id('e-nombre').value = '<b id=malo>X'; id('e-notas').value = '<img src=x>'; id('p-texto').value = 'perfil,distancia,elevacion\\n' + id('p-texto').value.split('\\n').slice(1).map((l) => '<i id=malo2>,' + l).join('\\n'); X.alDia(); await ajuste();
+    Informe.abrir(); await e(120); const t = Informe.texto();
+    espero(!id('malo') && !id('malo2') && !id('hoja').querySelector('img') && /<b id=malo>X/.test(hoja()) && /<i id=malo2>/.test(hoja()), 'el informe no escapa el texto');
+    for (const x of ['Cuándo se formó', 'La pendiente', '¿Cuadran los datos?', 'Qué se supuso', 'Qué falta', 'Avouac, J.-P. (1993)']) espero(hoja().includes(x), 'el informe no dice «' + x + '»');
+    espero(!/Hotan|Wallace, R. E. \\(1977\\)/.test(hoja()), 'el informe cita lo que no usó'); espero(!/undefined|NaN|null|\\[object/.test(t + hoja()), 'valores rotos en el informe');
+    espero(document.documentElement.scrollWidth <= innerWidth + 1, 'el informe se sale de la pantalla');
+    dispatchEvent(new Event('beforeprint')); espero(document.body.classList.contains('imprime') && /^Informe/.test(document.title), 'impresión del informe'); dispatchEvent(new Event('afterprint')); espero(document.title === 'Edad de escarpes por difusión', 'título tras imprimir: ' + document.title);
+    await clic('#v-inicio'); espero(document.querySelectorAll('.ficha.lista').length === 4 && !id('malo') && !id('malo2'), 'marcas del inicio');
+    // Si cambian los datos, el resultado anterior no se usa.
+    id('p-texto').value = id('p-texto').value + '\\n'; X.guardar(); espero(!X.ultimo(), 'resultado viejo tomado por vigente'); X.alDia(); await ajuste();
+    return malas;
+  })()`);
+  mal.forEach((x) => fallos.push(nombre + ": " + x)); fichas += 5;
+  // Segunda visita con datos guardados: el inicio, una ficha y el informe salen con lo suyo.
+  for (const [h, que] of [["", ".ficha.lista"], ["#ficha-edad", "#vista-ficha .f-caja"], ["#informe", "#hoja h3"], ["#clima", "#clima.activo"]]) {
+    await pedir("Page.navigate", { url: "about:blank" }, s); await pausa(150);
+    await pedir("Page.navigate", { url: base + h }, s); await pausa(1500);
+    if (!(await evaluar(`document.querySelectorAll('${que}').length`))) fallos.push(`${nombre}: al volver, «${h || "inicio"}» sale vacío`);
+  }
+  // Un enlace de la versión anterior abre su perfil ajustado.
+  await pedir("Page.navigate", { url: "about:blank" }, s); await pausa(150);
+  await pedir("Page.navigate", { url: base + "?enlace#d=" + encodeURIComponent(JSON.stringify({ "p-texto": "0 0\n1 0\n2 0\n3 0\n4 0.02\n5 0.1\n6 0.4\n7 0.9\n8 1.4\n9 1.8\n10 1.95\n11 2\n12 2\n13 2\n14 2", "k-preset": "avouac93", "k-modo": "rango", "k-1": "1", "k-2": "6" })) }, s); await pausa(4000);
+  const enl = await evaluar("document.body.dataset.vista + location.hash + !!Escarpes.ultimo()");
+  if (enl !== "detalle#ajustetrue") fallos.push(nombre + ": un enlace anterior no abre su perfil: " + enl);
+  await evaluar("localStorage.clear()");
   oyentes.splice(oyentes.indexOf(oir), 1);
   await pedir("Target.closeTarget", { targetId });
 }
@@ -92,5 +160,5 @@ ws.close(); proceso.kill(); servidor.close(); servidor.closeAllConnections();
 await new Promise((ok) => { if (proceso.exitCode !== null) ok(); else { proceso.on("exit", ok); setTimeout(ok, 3000).unref(); } });
 await rm(perfil, { recursive: true, force: true, maxRetries: 5 }).catch(() => {});
 [...new Set(fallos)].forEach((f) => console.log("FALLA " + f));
-console.log(fallos.length ? fallos.length + " fallos" : `Página OK: ${pestanas} pestañas revisadas en escritorio y celular`);
+console.log(fallos.length ? fallos.length + " fallos" : `Página OK: ${pestanas} secciones y ${fichas} fichas revisadas en escritorio y celular`);
 process.exit(fallos.length ? 1 : 0);

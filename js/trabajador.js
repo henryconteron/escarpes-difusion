@@ -1,6 +1,7 @@
 /* Trabajador: hace los ajustes fuera del hilo de la página para que no se congele. */
 /* global importScripts, Ajuste */
-importScripts("difusion.js", "ajuste.js");
+// Con la misma huella («?v=») con que se pidió este archivo.
+importScripts("difusion.js" + self.location.search, "ajuste.js" + self.location.search);
 self.onmessage = function (ev) {
   var id = ev.data.id;
   try {

@@ -3,51 +3,83 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Datación morfológica de escarpes de falla y de terraza con el modelo de difusión: pegas un perfil topográfico, la página ajusta κt con su incertidumbre y lo convierte en edad con valores publicados de la difusividad κ.">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23cfeaf7'/%3E%3Cpath d='M0 44C24 42 26 24 64 20V50Q64 64 50 64H14Q0 64 0 50Z' fill='%23b98549'/%3E%3Cpath d='M0 44C24 42 26 24 64 20' fill='none' stroke='%231c1a3a' stroke-width='6'/%3E%3C/svg%3E">
   <title>Edad de escarpes por difusión</title>
   <link rel="stylesheet" href="vendor/katex/katex.min.css">
-  <link rel="stylesheet" href="css/estilo.css">
+  <link rel="preload" href="vendor/letras/fredoka.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="css/estilo.css?v=05c5db3f">
 </head>
-<body>
+<body data-vista="inicio">
   <header class="cabecera">
     <div class="contenedor cab-fila">
-      <svg class="logo" viewBox="0 0 64 48" aria-hidden="true">
-        <rect class="l-c3" x="0" y="36" width="64" height="12"/>
-        <path class="l-c2" d="M0 34 L22 32 C 28 31, 30 18, 36 15 L64 12 V36 H0 Z"/>
-        <path class="l-falla" d="M0 30 L22 28 L30 12 L64 8" fill="none" stroke-dasharray="3 3"/>
-      </svg>
-      <div class="cab-texto">
-        <h1>Edad de escarpes por difusión</h1>
-        <p class="sub">Pegas el perfil topográfico de un escarpe de falla o de terraza y la página ajusta el modelo de difusión (Hanks et al., 1984; Avouac, 1993) para estimar κt, con su incertidumbre, y convertirlo en edad con una difusividad κ publicada o propia.</p>
-      </div>
+      <button type="button" class="boton volver" id="v-inicio">Inicio</button>
+      <h1>Edad de escarpes por difusión</h1>
+      <button type="button" class="boton" id="v-informe">Informe</button>
       <details class="menu-informe">
-        <summary>Exportar</summary>
+        <summary>Guardar</summary>
         <div class="menu">
+          <button id="x-pdf" type="button">Informe en PDF</button>
           <button id="x-png" type="button">Figura del ajuste (PNG)</button>
           <button id="x-svg" type="button">Figura del ajuste (SVG)</button>
           <button id="x-csv" type="button">Resultados por perfil (CSV)</button>
           <button id="x-modelo" type="button">Perfil observado y modelado (CSV)</button>
           <button id="x-enlace" type="button">Copiar enlace con los datos</button>
-          <button id="x-borrar" type="button" class="peligro">Volver al ejemplo inicial</button>
-          <p class="menu-nota">Los datos se guardan en este navegador.</p>
+          <button id="x-borrar" type="button" class="peligro">Borrar datos</button>
+          <p class="menu-nota">Tus datos se guardan en este navegador.</p>
         </div>
       </details>
     </div>
-    <div class="contenedor"><p class="nota-estado oculta" id="nota-estado" aria-live="polite"></p></div>
   </header>
 
-  <nav class="pestanas" role="tablist" aria-label="Secciones">
+  <nav class="pestanas" role="tablist" aria-label="Secciones completas">
     <div class="contenedor">
-      <button role="tab" data-panel="ajuste" class="activa" aria-selected="true">Ajustar perfiles</button>
-      <button role="tab" data-panel="pendiente" aria-selected="false">Pendiente y desplazamiento</button>
-      <button role="tab" data-panel="directo" aria-selected="false">Modelo directo</button>
-      <button role="tab" data-panel="metodologia" aria-selected="false">Metodología</button>
+      <button role="tab" data-panel="ajuste" class="activa" aria-selected="true">El perfil</button>
+      <button role="tab" data-panel="pendiente" aria-selected="false">La pendiente</button>
+      <button role="tab" data-panel="clima" aria-selected="false">El clima</button>
+      <button role="tab" data-panel="edad" aria-selected="false">La edad</button>
+      <button role="tab" data-panel="directo" aria-selected="false">El tiempo</button>
+      <button role="tab" data-panel="metodologia" aria-selected="false">Cómo se calcula</button>
     </div>
   </nav>
 
   <main class="contenedor">
+    <p class="nota-estado oculta" id="nota-estado" aria-live="polite"></p>
 
-    <!-- ================= AJUSTE ================= -->
+    <section id="inicio" class="vista-inicio">
+      <div class="estudio" id="estudio">
+        <div class="est-tit"><h2>Tu escarpe</h2><p>Opcional. Sale en el informe.</p></div>
+        <label>Falla o terraza<input type="text" id="e-nombre" maxlength="80" autocomplete="off" placeholder="Por ejemplo, Falla Pallatanga"></label>
+        <label>Sitio<input type="text" id="e-sitio" maxlength="80" autocomplete="off" placeholder="Por ejemplo, Rumipamba, perfil norte"></label>
+        <details id="e-mas">
+          <summary>Más datos</summary>
+          <div class="est-mas">
+            <label>Coordenadas<input type="text" id="e-lugar" maxlength="120" autocomplete="off"></label>
+            <label>Quién midió<input type="text" id="e-autor" maxlength="120" autocomplete="off"></label>
+            <label>Fecha de campo<input type="date" id="e-fecha"></label>
+            <label class="est-notas">Notas<textarea id="e-notas" rows="3" maxlength="1200" placeholder="Material, vegetación, cómo mediste, dudas"></textarea></label>
+          </div>
+        </details>
+      </div>
+      <h2 class="ini-tit">¿Qué tienes del escarpe?</h2>
+      <p class="ini-sub">Con un perfil o con dos medidas basta. Un escarpe nace abrupto y se suaviza con el tiempo.</p>
+      <div class="fichas" id="fichas"></div>
+      <div class="ini-informe" id="ini-informe"></div>
+      <div class="ini-pie">
+        <button type="button" class="boton suave" data-hacer="ejemplo">Abrir un ejemplo</button>
+        <button type="button" class="boton suave" data-hacer="completo">Secciones completas</button>
+        <button type="button" class="boton suave" data-hacer="metodo">Cómo se calcula</button>
+      </div>
+    </section>
+
+    <section id="vista-ficha" class="vista-ficha" aria-label="Ficha"></section>
+
+    <section id="vista-informe" class="vista-informe" aria-label="Informe">
+      <div class="inf-barra"><button type="button" class="boton" id="n-pdf">Guardar en PDF</button><button type="button" class="boton suave" id="n-copiar">Copiar texto</button></div>
+      <article class="hoja" id="hoja"></article>
+    </section>
+
     <section id="ajuste" class="panel activo" role="tabpanel">
+      <div class="banda"><div><p class="banda-nombre">El perfil</p><p>Ajusta la forma del escarpe y da el salto y κt con su incertidumbre.</p></div><button type="button" class="boton" data-menos="perfil">Menos detalle</button></div>
       <div class="dos-col">
         <div class="col-datos">
           <div class="tarjeta">
@@ -77,7 +109,6 @@
             </div>
             <div id="p-resumen" class="nota"></div>
           </div>
-
           <div class="tarjeta">
             <div class="tit-tarjeta"><h2>Modelo</h2></div>
             <div class="rejilla-entradas">
@@ -101,7 +132,6 @@
             <label class="check"><input type="checkbox" id="m-quiebre"> Pendiente lejana distinta arriba y abajo del escarpe</label>
             <p class="nota" id="m-nota">El ángulo de reposo de aluvión suelto ronda 30–35°. Con incertidumbre, el ajuste se repite con el ángulo mínimo, central y máximo, y las tres distribuciones de κt se combinan.</p>
           </div>
-
           <div class="tarjeta">
             <div class="tit-tarjeta"><h2>Origen de los datos</h2></div>
             <div class="rejilla-entradas">
@@ -123,26 +153,6 @@
             </div>
             <p class="nota" id="d-nota"></p>
           </div>
-
-          <div class="tarjeta">
-            <div class="tit-tarjeta"><h2>Difusividad κ</h2></div>
-            <label class="campo ancho">Valor de referencia
-              <select id="k-preset"></select></label>
-            <div class="rejilla-entradas">
-              <label class="campo">Forma
-                <select id="k-modo">
-                  <option value="rango">Rango (intervalo de 95 %)</option>
-                  <option value="normal">Media ± desviación</option>
-                </select></label>
-              <label class="campo" id="c-k1">κ mínimo
-                <span class="con-unidad" data-u="m²/ka"><input type="number" id="k-1" min="0.001" step="any"></span></label>
-              <label class="campo" id="c-k2">κ máximo
-                <span class="con-unidad" data-u="m²/ka"><input type="number" id="k-2" min="0.001" step="any"></span></label>
-            </div>
-            <p class="nota" id="k-texto"></p>
-            <p class="aviso">κ depende del clima, del material y del tamaño del escarpe. Los valores publicados vienen sobre todo de zonas áridas; en clima húmedo, como la Amazonía o el piedemonte andino, la degradación suele ser más rápida y la edad con esos valores saldría demasiado vieja. Lo correcto es calibrar κ con un escarpe o una terraza de edad conocida en la misma zona.</p>
-          </div>
-
           <div class="acciones principal">
             <button class="boton" id="b-ajustar" type="button">Ajustar</button>
             <span class="nota" id="b-progreso" aria-live="polite"></span>
@@ -150,10 +160,7 @@
         </div>
 
         <div class="col-res" id="col-res">
-          <div class="vacio" id="r-vacio">
-            <svg viewBox="0 0 120 60" aria-hidden="true"><path class="v-capa" d="M0 48 L45 44 C 55 43, 60 20, 70 18 L120 14"/></svg>
-            <p>Pega un perfil o elige un ejemplo y pulsa <b>Ajustar</b>.</p>
-          </div>
+          <div class="vacio" id="r-vacio"><p>Pega un perfil o elige un ejemplo y pulsa <b>Ajustar</b>.</p></div>
           <div id="r-contenido" class="oculto">
             <div class="tarjeta">
               <div class="tit-tarjeta"><h2>Resultado</h2></div>
@@ -176,13 +183,8 @@
               <p class="nota">Cada curva es el desajuste Δχ² de un perfil al variar κt (los demás parámetros se reajustan en cada punto). La línea gruesa es la suma: el ajuste conjunto supone que todos los perfiles tienen la misma edad. Δχ² = 1 marca el intervalo de 68 % y Δχ² = 3.84 el de 95 %.</p>
             </div>
             <div class="tarjeta">
-              <div class="tit-tarjeta"><h2>Edad</h2></div>
-              <div class="grafico-cont" id="g-edad"></div>
-              <p class="nota" id="r-nota-edad"></p>
-            </div>
-            <div class="tarjeta">
               <div class="tit-tarjeta"><h2>Por perfil</h2></div>
-              <div class="tabla"><table id="r-tabla"></table></div>
+              <div class="tabla" tabindex="0" role="region" aria-label="Tabla, se desliza de lado"><table id="r-tabla"></table></div>
               <details class="desplegable" id="r-nl">
                 <summary>¿Y con difusión no lineal?</summary>
                 <div id="r-nl-cont"></div>
@@ -193,14 +195,15 @@
       </div>
     </section>
 
-    <!-- ================= PENDIENTE Y DESPLAZAMIENTO ================= -->
     <section id="pendiente" class="panel" role="tabpanel">
+      <div class="banda"><div><p class="banda-nombre">La pendiente</p><p>κt con el salto y la pendiente más fuerte, sin perfil completo.</p></div><button type="button" class="boton" data-menos="pendiente">Menos detalle</button></div>
       <div class="dos-col">
         <div class="col-datos">
           <div class="tarjeta">
             <div class="tit-tarjeta">
               <h2>Mediciones</h2>
               <button class="boton suave mini" id="s-desde-ajuste" type="button">Agregar los perfiles ajustados</button>
+              <button class="boton suave mini" id="s-ejemplo" type="button">Poner un ejemplo</button>
             </div>
             <p class="nota">Método de Bucknam y Anderson (1979) y Hanks et al. (1984): una fila por escarpe con el <b>desplazamiento 2a</b> (m), la <b>pendiente máxima</b> θ (grados) y la <b>pendiente lejana</b> b (como tangente, p. ej. 0.05). Cada fila da un κt; varias filas de la misma edad deben caer sobre una misma curva.</p>
             <textarea id="s-texto" rows="9" spellcheck="false" aria-label="Mediciones de pendiente y desplazamiento"></textarea>
@@ -223,15 +226,51 @@
           <div class="tarjeta">
             <div class="grafico-cont" id="g-pendiente"></div>
             <div class="cifras" id="s-cifras"></div>
-            <div class="tabla"><table id="s-tabla"></table></div>
-            <p class="nota">Este método usa solo la pendiente del punto medio, que es la parte del perfil más sensible al ruido y a la vegetación. Pelletier et al. (2006) encontraron que da edades sesgadas para escarpes jóvenes y altos si se invierte perfil por perfil; con muchos perfiles y su dispersión es más confiable. El ajuste del perfil completo (primera pestaña) es preferible cuando tienes el perfil.</p>
+            <div class="tabla" tabindex="0" role="region" aria-label="Tabla, se desliza de lado"><table id="s-tabla"></table></div>
+            <p class="nota">Este método usa solo la pendiente del punto medio, que es la parte del perfil más sensible al ruido y a la vegetación. Pelletier et al. (2006) encontraron que da edades sesgadas para escarpes jóvenes y altos si se invierte perfil por perfil; con muchos perfiles y su dispersión es más confiable. El ajuste del perfil completo («El perfil») es preferible cuando tienes el perfil.</p>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- ================= MODELO DIRECTO ================= -->
+    <section id="clima" class="panel" role="tabpanel">
+      <div class="banda"><div><p class="banda-nombre">El clima</p><p>Qué tan rápido se suaviza el terreno (difusividad κ). Convierte κt en años.</p></div><button type="button" class="boton" data-menos="clima">Menos detalle</button></div>
+      <div class="tarjeta">
+            <div class="tit-tarjeta"><h2>Difusividad κ</h2></div>
+            <label class="campo ancho">Valor de referencia
+              <select id="k-preset"></select></label>
+            <div class="rejilla-entradas">
+              <label class="campo" id="c-kmodo">Forma
+                <select id="k-modo">
+                  <option value="rango">Rango (intervalo de 95 %)</option>
+                  <option value="normal">Media ± desviación</option>
+                </select></label>
+              <label class="campo" id="c-k1">κ mínimo
+                <span class="con-unidad" data-u="m²/ka"><input type="number" id="k-1" min="0.001" step="any"></span></label>
+              <label class="campo" id="c-k2">κ máximo
+                <span class="con-unidad" data-u="m²/ka"><input type="number" id="k-2" min="0.001" step="any"></span></label>
+            </div>
+            <p class="nota" id="k-texto"></p>
+            <p class="aviso">κ depende del clima, del material y del tamaño del escarpe. Los valores publicados vienen sobre todo de zonas áridas; en clima húmedo, como la Amazonía o el piedemonte andino, la degradación suele ser más rápida y la edad con esos valores saldría demasiado vieja. Lo correcto es calibrar κ con un escarpe o una terraza de edad conocida en la misma zona.</p>
+          </div>
+    </section>
+
+    <section id="edad" class="panel" role="tabpanel">
+      <div class="banda"><div><p class="banda-nombre">La edad</p><p>Edad = κt / κ, con la incertidumbre de los dos.</p></div><button type="button" class="boton" data-menos="edad">Menos detalle</button></div>
+      <div class="tarjeta">
+        <label class="campo ancho">κt sale de
+          <select id="t-fuente"><option value="">Lo que haya: primero el perfil</option><option value="perfil">El ajuste del perfil</option><option value="pendiente">La pendiente y el salto</option></select></label>
+        <p class="nota" id="t-falta"></p>
+        <div id="t-contenido">
+          <div class="cifras" id="t-cifras"></div>
+          <div class="grafico-cont" id="g-edad"></div>
+          <p class="nota" id="r-nota-edad"></p>
+        </div>
+      </div>
+    </section>
+
     <section id="directo" class="panel" role="tabpanel">
+      <div class="banda"><div><p class="banda-nombre">El tiempo</p><p>Cómo se suaviza un escarpe. Es un modelo, no una medida.</p></div><button type="button" class="boton" data-menos="tiempo">Menos detalle</button></div>
       <div class="dos-col">
         <div class="col-datos">
           <div class="tarjeta">
@@ -245,7 +284,9 @@
                 <span class="con-unidad" data-u="°"><input type="number" id="f-ang" min="15" max="90" step="1" value="35"></span></label>
               <label class="campo">κ
                 <span class="con-unidad" data-u="m²/ka"><input type="number" id="f-k" min="0.01" step="any" value="1.1"></span></label>
-              <label class="campo ancho">Edades a dibujar
+              <label class="campo">Edad elegida
+                <span class="con-unidad" data-u="ka"><input type="number" id="f-edad" min="0" max="1000" step="any" value="5"></span></label>
+              <label class="campo ancho">Otras edades a dibujar
                 <span class="con-unidad" data-u="ka"><input type="text" id="f-edades" value="0.5, 2, 5, 10, 20"></span></label>
             </div>
             <label class="check"><input type="checkbox" id="f-nl"> Comparar con difusión no lineal (Andrews y Bucknam, 1987)</label>
@@ -256,30 +297,32 @@
           <div class="tarjeta">
             <div class="grafico-cont" id="g-directo"></div>
             <div class="grafico-cont" id="g-directo-pend"></div>
-            <div class="tabla"><table id="f-tabla"></table></div>
+            <div class="tabla" tabindex="0" role="region" aria-label="Tabla, se desliza de lado"><table id="f-tabla"></table></div>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- ================= METODOLOGÍA ================= -->
     <section id="metodologia" class="panel texto" role="tabpanel"></section>
   </main>
 
   <footer class="pie-pagina contenedor">
-    <p>Herramienta de código abierto (licencia MIT). Todo el cálculo se hace en tu navegador; los perfiles no se envían a ningún servidor. Revisa la pestaña Metodología antes de usar una edad en un informe o un artículo.</p>
+    <p>Código abierto, licencia MIT. Todo se calcula en tu navegador: los perfiles no se envían a ningún servidor. Antes de publicar una edad, revisa «Cómo se calcula».</p>
   </footer>
 
   <script src="vendor/katex/katex.min.js"></script>
   <script src="vendor/katex/auto-render.min.js"></script>
-  <script src="vendor/nucleo/nucleo.js"></script>
-  <script src="js/difusion.js"></script>
-  <script src="js/ajuste.js"></script>
-  <script src="js/perfil.js"></script>
-  <script src="js/kappa.js"></script>
-  <script src="js/ejemplos.js"></script>
-  <script src="js/graficos.js"></script>
-  <script src="js/metodologia.js"></script>
-  <script src="js/app.js"></script>
+  <script src="vendor/nucleo/nucleo.js?v=05c5db3f"></script>
+  <script src="js/difusion.js?v=05c5db3f"></script>
+  <script src="js/ajuste.js?v=05c5db3f"></script>
+  <script src="js/perfil.js?v=05c5db3f"></script>
+  <script src="js/kappa.js?v=05c5db3f"></script>
+  <script src="js/ejemplos.js?v=05c5db3f"></script>
+  <script src="js/graficos.js?v=05c5db3f"></script>
+  <script src="js/metodologia.js?v=05c5db3f"></script>
+  <script src="js/paisaje.js?v=05c5db3f"></script>
+  <script src="js/app.js?v=05c5db3f"></script>
+  <script src="js/informe.js?v=05c5db3f"></script>
+  <script src="js/fichas.js?v=05c5db3f"></script>
 </body>
 </html>

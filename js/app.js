@@ -5,6 +5,8 @@
   var D = Difusion, A = Ajuste, G = Graficos;
   var N = Nucleo, esc = N.esc, descargar = N.descargar;
   var CLAVE = "escarpes-difusion-v1";
+  // El trabajador se pide con la misma huella que este archivo, para no mezclar versiones.
+  var VERSION = (/[?&]v=([\w.-]+)/.exec((document.currentScript || {}).src || "") || [, "0"])[1];
   function $(id) { return document.getElementById(id); }
   function num(id) { return N.numero($(id).value); }
   function f1(v, d) { return isFinite(v) ? v.toFixed(d === undefined ? 1 : d) : "—"; }
@@ -16,34 +18,59 @@
   function grados(t) { return Math.atan(t) * 180 / Math.PI; }
   function avisoEstado(t) { var n = $("nota-estado"); n.textContent = t; n.classList.remove("oculta"); clearTimeout(avisoEstado.t); avisoEstado.t = setTimeout(function () { n.classList.add("oculta"); }, 4000); }
 
-  // ------------------------------------------------------------------ pestañas
-  document.querySelectorAll(".pestanas button").forEach(function (b) {
-    b.addEventListener("click", function () {
-      document.querySelectorAll(".pestanas button").forEach(function (o) { o.classList.toggle("activa", o === b); o.setAttribute("aria-selected", o === b); });
-      document.querySelectorAll(".panel").forEach(function (p) { p.classList.toggle("activo", p.id === b.dataset.panel); });
-      if (b.dataset.panel === "directo") dibujarDirecto();
-      if (b.dataset.panel === "pendiente") calcularPendiente();
-    });
-  });
+  // ------------------------------------------------------------------ vistas: inicio, ficha, informe y secciones completas
+  function vista(cual, ancla, sinPaso) {
+    var antes = document.body.dataset.vista, igual = antes === cual && cual !== "ficha";
+    document.body.dataset.vista = cual;
+    document.dispatchEvent(new CustomEvent("vista", { detail: cual }));
+    if (sinPaso) return;
+    if (igual || location.hash === "#" + ancla) history.replaceState(null, "", "#" + ancla);
+    else history.pushState(null, "", "#" + ancla);
+    window.scrollTo(0, 0);
+  }
+  function esPanel(id) { var e = $(id); return !!(e && e.classList.contains("panel")); }
+  function abrirPanel(id, sinPaso) {
+    document.querySelectorAll(".pestanas button").forEach(function (o) { var si = o.dataset.panel === id; o.classList.toggle("activa", si); o.setAttribute("aria-selected", si); if (si) { var c = o.parentElement; c.scrollLeft = o.offsetLeft - (c.clientWidth - o.offsetWidth) / 2; } });
+    document.querySelectorAll(".panel").forEach(function (p) { p.classList.toggle("activo", p.id === id); });
+    vista("detalle", id, sinPaso);
+    if (id === "directo") dibujarDirecto();
+    else if (id === "pendiente") calcularPendiente();
+    else if (id === "edad") mostrarEdad();
+    else if (id === "ajuste") { resumenPerfiles(); alDia(); }
+    G.redibujar();
+  }
+  document.querySelectorAll(".pestanas button").forEach(function (b) { b.addEventListener("click", function () { abrirPanel(b.dataset.panel); }); });
+  var anchoAntes = window.innerWidth;
+  window.addEventListener("resize", function () { if (window.innerWidth !== anchoAntes) { anchoAntes = window.innerWidth; G.redibujar(); } });
 
   // ------------------------------------------------------------------ estado
   var CAMPOS = ["p-texto", "p-xmin", "p-xmax", "m-cara", "m-ang", "m-dang", "m-eventos", "m-frac", "m-quiebre", "d-origen", "d-pixel", "d-corr", "d-lc",
-    "k-preset", "k-modo", "k-1", "k-2", "s-texto", "s-cara", "s-ang", "s-b", "s-curvas", "s-hanks", "f-2a", "f-b", "f-ang", "f-k", "f-edades", "f-nl"];
+    "k-preset", "k-modo", "k-1", "k-2", "s-texto", "s-cara", "s-ang", "s-b", "s-curvas", "s-hanks", "t-fuente", "f-edad", "f-2a", "f-b", "f-ang", "f-k", "f-edades", "f-nl",
+    "e-nombre", "e-sitio", "e-lugar", "e-autor", "e-fecha", "e-notas"];
   function leerEstado() {
-    var e = {};
+    var e = { v: 2 };
     CAMPOS.forEach(function (id) { var el = $(id); e[id] = el.type === "checkbox" ? el.checked : el.value; });
     return e;
   }
   function ponerEstado(e) {
     CAMPOS.forEach(function (id) { if (e[id] === undefined) return; var el = $(id); if (el.type === "checkbox") el.checked = !!e[id]; else el.value = e[id]; });
   }
-  function guardar() { try { localStorage.setItem(CLAVE, JSON.stringify(leerEstado())); } catch (e) { /* sin almacenamiento */ } }
+  var arrancando = true;
+  function guardar() {
+    if (arrancando) return;
+    try { localStorage.setItem(CLAVE, JSON.stringify(leerEstado())); } catch (e) { /* sin almacenamiento */ }
+    document.dispatchEvent(new CustomEvent("cambio"));
+  }
+  ["e-nombre", "e-sitio", "e-lugar", "e-autor", "e-fecha", "e-notas"].forEach(function (id) { $(id).addEventListener("input", guardar); });
 
   // ------------------------------------------------------------------ κ
+  $("k-preset").innerHTML = "<option value=''>Elegir…</option>";
   KAPPA.forEach(function (k) { var o = document.createElement("option"); o.value = k.id; o.textContent = k.nombre; $("k-preset").appendChild(o); });
   function aplicarPreset(sinValores) {
-    var k = KAPPA.filter(function (q) { return q.id === $("k-preset").value; })[0] || KAPPA[0];
-    if (!sinValores) {
+    var k = KAPPA.filter(function (q) { return q.id === $("k-preset").value; })[0];
+    $("k-texto").textContent = ""; etiquetasKappa();
+    if (!k) return;
+    if (!sinValores && k.kappa) {
       $("k-modo").value = k.kappa.modo === "normal" ? "normal" : "rango";
       if (k.kappa.modo === "normal") { $("k-1").value = k.kappa.media; $("k-2").value = k.kappa.sd; }
       else { $("k-1").value = k.kappa.min; $("k-2").value = k.kappa.max; }
@@ -53,10 +80,13 @@
   }
   function etiquetasKappa() {
     var normal = $("k-modo").value === "normal";
+    var hay = $("k-preset").value && $("k-preset").value !== "ninguno";
+    ["c-k1", "c-k2", "c-kmodo"].forEach(function (id) { $(id).classList.toggle("oculto", !hay); });
     $("c-k1").firstChild.textContent = normal ? "κ medio " : "κ mínimo ";
     $("c-k2").firstChild.textContent = normal ? "Desviación estándar " : "κ máximo ";
   }
   function kappaActual() {
+    if (!$("k-preset").value || $("k-preset").value === "ninguno") return null;
     var a = num("k-1"), b = num("k-2");
     if ($("k-modo").value === "normal") return (a > 0 && b >= 0) ? { modo: "normal", media: a, sd: b } : null;
     if (a > 0 && b > 0) return { modo: "rango", min: Math.min(a, b), max: Math.max(a, b) };
@@ -88,14 +118,24 @@
   ["m-ang", "m-dang", "m-frac", "m-quiebre", "d-lc", "p-xmin", "p-xmax"].forEach(function (id) { $(id).addEventListener("change", guardar); });
 
   // ------------------------------------------------------------------ perfiles
+  var leido = { texto: null };
+  function leerPerfiles(t) { if (leido.texto !== t) leido = { texto: t, L: Perfil.leer(t) }; return { perfiles: leido.L.perfiles.slice(), avisos: leido.L.avisos }; }
+  // El perfil o las medidas de ejemplo son sintéticos: se marca en la ficha y en el informe.
+  var EJEMPLOS = null;
+  function ejemploPerfil() {
+    if (!EJEMPLOS) EJEMPLOS = ["uno", "varios", "dos", "dem"].map(function (k) { return Ejemplos.generar(k); });
+    var t = $("p-texto").value.trim(), x = t && EJEMPLOS.filter(function (g) { return g.texto === t; })[0];
+    return x ? x.nota : "";
+  }
+  function ejemploMediciones() { return $("s-texto").value.trim() === EJ_MED; }
   function perfilesActuales() {
-    var L = Perfil.leer($("p-texto").value), xmin = num("p-xmin"), xmax = num("p-xmax");
+    var L = leerPerfiles($("p-texto").value), xmin = num("p-xmin"), xmax = num("p-xmax");
     L.perfiles = L.perfiles.map(function (p) { return Perfil.recortar(p, xmin, xmax); }).filter(function (p) { return p.x.length > 0; });
     return L;
   }
   function resumenPerfiles() {
     var L = perfilesActuales(), r = $("p-resumen");
-    if (!L.perfiles.length) { r.innerHTML = L.avisos.length ? "<span class='error'>" + esc(L.avisos[L.avisos.length - 1]) + "</span>" : ""; return L; }
+    if (!L.perfiles.length) { r.innerHTML = L.avisos.length && $("p-texto").value.trim() ? "<span class='error'>" + esc(L.avisos[L.avisos.length - 1]) + "</span>" : ""; return L; }
     var t = L.perfiles.map(function (p) {
       var largo = p.x[p.x.length - 1] - p.x[0], dz = Math.max.apply(null, p.z) - Math.min.apply(null, p.z);
       var mal = p.x.length < 12 ? " <span class='error'>(muy pocos puntos)</span>" : "";
@@ -105,6 +145,10 @@
     r.innerHTML = t.join("<br>");
     return L;
   }
+  document.addEventListener("cambio", function () {
+    var viejo = !!ultimo && !vigente(); $("col-res").classList.toggle("viejo", viejo);
+    if (viejo && !enCurso) $("b-progreso").textContent = "Cambiaste los datos: pulsa Ajustar para actualizar.";
+  });
   $("p-texto").addEventListener("input", function () { resumenPerfiles(); guardar(); });
   ["p-xmin", "p-xmax"].forEach(function (id) { $(id).addEventListener("input", resumenPerfiles); });
   $("p-limpiar").addEventListener("click", function () { $("p-texto").value = ""; resumenPerfiles(); guardar(); });
@@ -112,7 +156,7 @@
     var f = this.files[0]; if (!f) return;
     if (f.size > 5e6) { avisoEstado("El archivo pasa de 5 MB: recórtalo al escarpe."); return; }
     var lector = new FileReader();
-    lector.onload = function () { $("p-texto").value = lector.result; resumenPerfiles(); guardar(); };
+    lector.onload = function () { $("p-texto").value = lector.result; resumenPerfiles(); guardar(); document.dispatchEvent(new CustomEvent("archivo")); };
     lector.readAsText(f);
     this.value = "";
   });
@@ -129,15 +173,22 @@
     $("m-eventos").value = g.eventos === 2 ? "2" : "1";
     if (g.fraccion) $("m-frac").value = g.fraccion;
     $("m-cara").value = "ang"; $("m-ang").value = 33; $("m-dang").value = 3; $("m-quiebre").checked = false;
+    if (!$("k-preset").value) { $("k-preset").value = KAPPA[0].id; aplicarPreset(false); }
     visibles(); resumenPerfiles(); guardar();
     avisoEstado(g.nota);
     ajustar();
   }
 
   // ------------------------------------------------------------------ ajuste (trabajador)
-  var trabajador = null, idTrabajo = 0, ultimo = null;
-  try { trabajador = new Worker("js/trabajador.js"); } catch (e) { trabajador = null; }
-  if (trabajador) trabajador.onerror = function () { trabajador = null; };
+  var trabajador = null, idTrabajo = 0, ultimo = null, enCurso = null, progreso = 0, falloAjuste = "";
+  try { trabajador = new Worker("js/trabajador.js?v=" + VERSION); } catch (e) { trabajador = null; }
+  if (trabajador) trabajador.onerror = function () { trabajador = null; if (enCurso) ajustar(); };
+
+  // Huella de todo lo que entra al ajuste: dice si el resultado corresponde a los datos de ahora.
+  function huella() { return JSON.stringify(["p-texto", "p-xmin", "p-xmax", "m-cara", "m-ang", "m-dang", "m-eventos", "m-frac", "m-quiebre", "d-origen", "d-lc"].map(function (id) { return $(id).type === "checkbox" ? $(id).checked : $(id).value; }).concat($("d-origen").value === "dem" && !(num("d-lc") >= 0) ? [num("d-pixel")] : [])); }
+  function vigente() { return !!ultimo && ultimo.huella === huella(); }
+  // Ajusta si hace falta y no hay ya un ajuste de estos mismos datos en marcha.
+  function alDia() { if ($("p-texto").value.trim() && !vigente() && enCurso !== huella()) ajustar(); }
 
   function opcionesAjuste(perfiles) {
     var ang = num("m-ang"), dang = num("m-dang");
@@ -153,33 +204,40 @@
     if (o.angulos.some(function (a) { return isFinite(a) && (a < 10 || a >= 89.9); })) e.push("El ángulo inicial debe estar entre 10° y 89°; para una cara vertical elige «Vertical».");
     if (o.eventos === 2 && !(o.fraccion > 0 && o.fraccion < 1)) e.push("La parte del último evento debe estar entre 5 y 95 %.");
     if ($("d-origen").value === "dem" && !(num("d-pixel") > 0)) e.push("Falta el tamaño de píxel del DEM.");
-    if (!kappaActual()) e.push("Revisa los valores de κ.");
     return e;
   }
   $("b-ajustar").addEventListener("click", ajustar);
   function ajustar() {
     var L = resumenPerfiles(), o = opcionesAjuste(L.perfiles), err = validar(L, o);
-    if (err.length) { $("b-progreso").innerHTML = "<span class='error'>" + esc(err.join(" ")) + "</span>"; return; }
+    falloAjuste = err.join(" ");
+    if (err.length) { enCurso = null; idTrabajo++; $("b-ajustar").disabled = false; $("b-progreso").innerHTML = "<span class='error'>" + esc(falloAjuste) + "</span>"; document.dispatchEvent(new CustomEvent("ajuste")); return; }
+    var h = huella(); enCurso = h; progreso = 0;
     guardar();
     var datos = { id: ++idTrabajo, perfiles: L.perfiles.map(function (p) { return { x: p.x, z: p.z }; }), opc: o };
     $("b-ajustar").disabled = true; $("b-progreso").textContent = "Ajustando…";
     var listo = function (res) {
       $("b-ajustar").disabled = false; $("b-progreso").textContent = "";
-      ultimo = { res: res, perfiles: L.perfiles, opc: o, origen: $("d-origen").value };
+      enCurso = null;
+      ultimo = { res: res, perfiles: L.perfiles, opc: o, origen: $("d-origen").value, huella: h };
       mostrarResultados();
+      document.dispatchEvent(new CustomEvent("ajuste"));
+    }, mal = function (t) {
+      enCurso = null; falloAjuste = "No se pudo ajustar: " + t;
+      $("b-ajustar").disabled = false; $("b-progreso").innerHTML = "<span class='error'>" + esc(falloAjuste) + "</span>";
+      document.dispatchEvent(new CustomEvent("ajuste"));
     };
     if (trabajador) {
       trabajador.onmessage = function (ev) {
         if (ev.data.id !== idTrabajo) return;
-        if (ev.data.progreso !== undefined) { $("b-progreso").textContent = "Ajustando… " + Math.round(ev.data.progreso * 100) + " %"; return; }
-        if (ev.data.error) { $("b-ajustar").disabled = false; $("b-progreso").innerHTML = "<span class='error'>Error: " + esc(ev.data.error) + "</span>"; return; }
+        if (ev.data.progreso !== undefined) { progreso = ev.data.progreso; $("b-progreso").textContent = "Ajustando… " + Math.round(progreso * 100) + " %"; document.dispatchEvent(new CustomEvent("progreso")); return; }
+        if (ev.data.error) return mal(ev.data.error);
         listo(ev.data.resultado);
       };
       trabajador.postMessage(datos);
     } else {
       setTimeout(function () {
         try { listo(A.calcularTodo(datos)); }
-        catch (e) { $("b-ajustar").disabled = false; $("b-progreso").innerHTML = "<span class='error'>Error: " + esc(e.message) + "</span>"; }
+        catch (e) { mal(e.message); }
       }, 30);
     }
   }
@@ -202,28 +260,34 @@
   }
   $("r-ver").addEventListener("change", function () { dibujarPerfil(+this.value); });
 
-  function dibujarPerfil(i) {
-    var p = ultimo.perfiles[i], r = ultimo.res.perfiles[i], m = r.central.ajuste.mejor, dos = r.dos;
+  // Parámetros del modelo que mejor ajusta el perfil i, con uno o dos eventos.
+  function parModelo(i) {
+    var r = ultimo.res.perfiles[i], m = r.central.ajuste.mejor, md = r.dos && r.dos.mejor;
+    return md ? { z0: md.z0, b: md.b, x0: md.x0, c: md.c, quiebre: md.quiebre, eventos: [{ a: md.a * md.fracciones[0], kt: md.kts[0] }, { a: md.a * md.fracciones[1], kt: md.kts[1] }] }
+      : { z0: m.z0, b: m.b, x0: m.x0, c: m.c, quiebre: m.quiebre, eventos: [{ a: m.a, kt: m.kt }] };
+  }
+  function graficoPerfil(cont, i, alto, ancho) {
+    var p = ultimo.perfiles[i], r = ultimo.res.perfiles[i], m = r.central.ajuste.mejor, dos = r.dos, par = parModelo(i);
     var x = p.x, xs = [], v;
     for (v = x[0]; v <= x[x.length - 1] + 1e-9; v += (x[x.length - 1] - x[0]) / 600) xs.push(v);
     var series = [{ tipo: "puntos", x: x, y: p.z, clase: "s-obs", texto: "Perfil medido" }];
-    var par = { z0: m.z0, b: m.b, x0: m.x0, c: m.c, quiebre: m.quiebre, eventos: [{ a: m.a, kt: m.kt }] };
-    if (dos) {
-      var md = dos.mejor;
-      par = { z0: md.z0, b: md.b, x0: md.x0, c: md.c, quiebre: md.quiebre, eventos: [{ a: md.a * md.fracciones[0], kt: md.kts[0] }, { a: md.a * md.fracciones[1], kt: md.kts[1] }] };
-    }
     var ini = JSON.parse(JSON.stringify(par)); ini.c = par.c; ini.eventos.forEach(function (e) { e.kt = 0; });
     series.push({ tipo: "linea", x: xs, y: Array.from(D.perfil(xs, ini)), clase: "s-ini discontinua", texto: "Perfil inicial del modelo" });
     series.push({ tipo: "linea", x: xs, y: Array.from(D.perfil(xs, par)), clase: "s-mod", texto: dos ? "Modelo de dos eventos" : "Mejor ajuste (κt = " + sig(m.kt) + " m²)" });
     var ex = [x[0], x[x.length - 1]];
-    var zs = p.z.slice(), lo = Math.min.apply(null, zs), hi = Math.max.apply(null, zs), mg = (hi - lo) * 0.12;
-    G.grafico($("g-perfil"), { titulo: "Perfil y modelo", alto: 340, etqX: "Distancia (m)", etqY: "Elevación (m)", limX: ex, limY: [lo - mg, hi + mg], series: series,
+    var zs = p.z.slice(), lo = Math.min.apply(null, zs), hi = Math.max.apply(null, zs), mg = (hi - lo) * 0.12, techo = !ancho && cont.clientWidth && cont.clientWidth < 520 ? (hi - lo) * 0.36 : mg; // sitio para la leyenda en celular
+    G.grafico(cont, { titulo: "Perfil y modelo", alto: alto || 340, ancho: ancho, etqX: "Distancia (m)", etqY: "Elevación (m)", limX: ex, limY: [lo - mg, hi + techo], series: series,
       leyenda: m.a >= 0 ? "arriba-izq" : "arriba-der", lineasV: [{ x: par.x0, clase: "tenue", texto: "x₀" }] });
+    return { ex: ex, alto: hi + techo - lo + mg };
+  }
+  function dibujarPerfil(i) {
+    var p = ultimo.perfiles[i], m = ultimo.res.perfiles[i].central.ajuste.mejor, x = p.x, par = parModelo(i);
+    var lim = graficoPerfil($("g-perfil"), i), ex = lim.ex;
     var zm = D.perfil(x, par), res = p.z.map(function (z, k) { return z - zm[k]; });
     var rmax = Math.max.apply(null, res.map(Math.abs)) * 1.15 || 0.01;
     G.grafico($("g-residuo"), { titulo: "Residuos", alto: 170, etqX: "Distancia (m)", etqY: "Residuo (m)", limX: ex, limY: [-rmax, rmax], leyenda: false,
       lineasH: [{ y: 0, clase: "tenue" }], series: [{ tipo: "puntos", x: x, y: res, clase: "s-obs", r: 2 }] });
-    var exag = (278 / ((hi - lo) * 1.24)) / (636 / (ex[1] - ex[0]));
+    var caja = $("g-perfil").querySelector(".marco"), exag = caja ? (+caja.getAttribute("height") / (lim.alto)) / (+caja.getAttribute("width") / (ex[1] - ex[0])) : NaN;
     $("r-nota-perfil").textContent = "Exageración vertical ≈ " + sig(exag) + "×. La línea discontinua es el perfil justo después del sismo según el modelo (cara de " + (isFinite(m.c) ? f1(grados(m.c), 0) + "°" : "90°") + "), y la continua el perfil degradado que mejor ajusta.";
   }
 
@@ -243,24 +307,53 @@
     return (iv.abiertoAbajo ? "< " : sig(iv.lo) + "–") + (iv.abiertoArriba ? "sin límite" : sig(iv.hi));
   }
 
+  // κt del ajuste sin y con la corrección del DEM. κ = 1 no cambia κt: solo aprovecha el mismo muestreo.
+  var memoEdad = {};
+  function edadesDe(clave, malla, post, kap, sesgo, semilla) {
+    var k = JSON.stringify([clave, kap, sesgo, semilla]);
+    if (memoEdad[clave] && memoEdad[clave].k === k && memoEdad[clave].post === post) return memoEdad[clave].E;
+    var E = A.edades(malla, post, kap, { sesgoDEM: sesgo, n: 30000, semilla: semilla });
+    memoEdad[clave] = { k: k, post: post, E: E }; return E;
+  }
+  var UNO = { modo: "fijo", valor: 1 };
+  function dosEventos() { return ultimo.opc.eventos === 2 && ultimo.res.perfiles.length === 1 ? ultimo.res.perfiles[0].dos : null; }
+  function medicionesActuales() {
+    var c = $("s-cara").value === "vertical" ? Infinity : Math.tan(num("s-ang") * Math.PI / 180), leidas = Perfil.leerMediciones($("s-texto").value);
+    var filas = leidas.datos.map(function (d) { return { d: d, kt: D.ktDesdePendiente(d.dosA / 2, d.b, c, Math.tan(d.th * Math.PI / 180)) }; });
+    var kts = filas.map(function (r) { return r.kt; }).filter(function (v) { return isFinite(v) && v > 0; }).sort(function (p, q) { return p - q; });
+    return { c: c, filas: filas, malas: leidas.malas, kts: kts, mediana: kts.length ? A.percentil(kts, 0.5) : NaN };
+  }
+  // Fuentes de κt con datos vigentes, y la elegida.
+  function fuentes() { var f = []; if (vigente()) f.push("perfil"); if (medicionesActuales().kts.length) f.push("pendiente"); return f; }
+  function fuente() { var f = fuentes(), q = $("t-fuente").value; return f.indexOf(q) >= 0 ? q : f[0] || ""; }
+  /* Todo lo que se sabe de κt y de la edad con una fuente:
+     { kt: {mediana, p2, p16, p84, p97} o solo {mediana}, E (edades en ka) o null, eventos: [viejo, joven] o null } */
+  function resultado(q) {
+    q = q || fuente(); if (!q) return null;
+    var kap = kappaActual();
+    if (q === "pendiente") {
+      var M = medicionesActuales(); if (!M.kts.length) return null;
+      return { fuente: q, kt: { mediana: M.mediana }, n: M.kts.length, sesgo: 0, kappa: kap, E: kap ? edadesDe("pend", [M.mediana], [1], kap, 0) : null };
+    }
+    if (!vigente()) return null;
+    var C = ultimo.res.combinado, sesgo = sesgoActual(), dos = dosEventos();
+    var r = { fuente: q, sesgo: sesgo, kappa: kap, kt: edadesDe("kt", C.malla, C.post, UNO, sesgo).kt, cero: edadesDe("kt", C.malla, C.post, UNO, sesgo).fraccionCero, E: kap ? edadesDe("perfil", C.malla, C.post, kap, sesgo) : null };
+    if (dos) r.eventos = [["viejo", 7], ["joven", 8]].map(function (z) { var e = dos[z[0]]; return { cual: z[0], pct: e.pct, kt: edadesDe("kt" + z[0], e.malla, e.post, UNO, sesgo, z[1]).kt, E: kap ? edadesDe(z[0], e.malla, e.post, kap, sesgo, z[1]) : null }; });
+    return r;
+  }
+
   function actualizarEdades() {
-    if (!ultimo) return;
-    var C = ultimo.res.combinado, kap = kappaActual(), sesgo = sesgoActual();
-    if (!kap) return;
-    var dos = ultimo.opc.eventos === 2 && ultimo.res.perfiles.length === 1 ? ultimo.res.perfiles[0].dos : null;
-    var E = A.edades(C.malla, C.post, kap, { sesgoDEM: sesgo, n: 30000 });
-    var pc = C.percentiles, m0 = ultimo.res.perfiles[0].central.ajuste.mejor;
-    var cif = [];
-    cif.push(cifra("κt" + (sesgo ? " (sin corregir)" : ""), sig(pc.p50) + " m²", "68 %: " + sig(pc.p16) + "–" + sig(pc.p84) + " · 95 %: " + sig(pc.p2) + "–" + sig(pc.p97), true));
-    if (sesgo) cif.push(cifra("κt corregido por el DEM", sig(E.kt.mediana) + " m²", "68 %: " + sig(E.kt.p16) + "–" + sig(E.kt.p84) + " (se restan " + sig(sesgo) + " m²)"));
-    cif.push(cifra("Edad", sig(E.mediana) + " ka", "68 %: " + sig(E.p16) + "–" + sig(E.p84) + " · 95 %: " + sig(E.p2) + "–" + sig(E.p97) + " ka", true));
+    mostrarEdad();
+    if (!vigente()) return;
+    var R = resultado("perfil"), sesgo = R.sesgo, E = R.E, dos = dosEventos();
+    var pc = ultimo.res.combinado.percentiles, m0 = ultimo.res.perfiles[0].central.ajuste.mejor, cif = [];
     if (dos) {
-      var Ev = A.edades(dos.viejo.malla, dos.viejo.post, kap, { sesgoDEM: sesgo, n: 30000, semilla: 7 });
-      var Ej = A.edades(dos.joven.malla, dos.joven.post, kap, { sesgoDEM: sesgo, n: 30000, semilla: 8 });
-      cif = [cif[0]];
-      cif.push(cifra("Evento antiguo", sig(Ev.mediana) + " ka", "κt " + sig(dos.viejo.pct.p50) + " m² (68 %: " + sig(dos.viejo.pct.p16) + "–" + sig(dos.viejo.pct.p84) + "); edad 68 %: " + sig(Ev.p16) + "–" + sig(Ev.p84) + " ka", true));
-      cif.push(cifra("Evento reciente", sig(Ej.mediana) + " ka", "κt " + sig(dos.joven.pct.p50) + " m² (68 %: " + sig(dos.joven.pct.p16) + "–" + sig(dos.joven.pct.p84) + "); edad 68 %: " + sig(Ej.p16) + "–" + sig(Ej.p84) + " ka", true));
-      cif[0] = cifra("κt con un solo evento", sig(pc.p50) + " m²", "solo como referencia: el modelo de dos eventos reparte la degradación");
+      cif.push(cifra("κt con un solo evento", sig(pc.p50) + " m²", "solo como referencia: el modelo de dos eventos reparte la degradación"));
+      R.eventos.forEach(function (e) { cif.push(cifra(e.cual === "viejo" ? "Evento antiguo" : "Evento reciente", "κt " + sig(e.pct.p50) + " m²", "68 %: " + sig(e.pct.p16) + "–" + sig(e.pct.p84) + (e.E ? "; edad 68 %: " + sig(e.E.p16) + "–" + sig(e.E.p84) + " ka" : ""), true)); });
+    } else {
+      cif.push(cifra("κt" + (sesgo ? " (sin corregir)" : ""), sig(pc.p50) + " m²", "68 %: " + sig(pc.p16) + "–" + sig(pc.p84) + ". 95 %: " + sig(pc.p2) + "–" + sig(pc.p97), true));
+      if (sesgo) cif.push(cifra("κt corregido por el DEM", sig(R.kt.mediana) + " m²", "68 %: " + sig(R.kt.p16) + "–" + sig(R.kt.p84) + " (se restan " + sig(sesgo) + " m²)"));
+      if (E) cif.push(cifra("Edad", sig(E.mediana) + " ka", "68 %: " + sig(E.p16) + "–" + sig(E.p84) + " ka"));
     }
     var md = dos ? dos.mejor : m0;
     cif.push(cifra("Desplazamiento 2a", sig(Math.abs(2 * md.a)) + " m", ultimo.perfiles.length > 1 ? "perfil " + ultimo.perfiles[0].id : ""));
@@ -269,21 +362,35 @@
     cif.push(cifra("Pendiente máxima del modelo", f1(grados(tmax), 1) + "°", ""));
     cif.push(cifra("RMS del ajuste", sig(ultimo.res.perfiles[0].central.inc.rms * 100) + " cm", ultimo.perfiles.length > 1 ? "perfil " + ultimo.perfiles[0].id : ""));
     $("r-cifras").innerHTML = cif.join("");
-    $("r-avisos").innerHTML = avisos(E, sesgo).map(function (t) { return "<p class='aviso'>" + t + "</p>"; }).join("");
-    // histograma de edades
+    $("r-avisos").innerHTML = avisos(R.cero, sesgo).map(function (t) { return "<p class='aviso'>" + t + "</p>"; }).join("");
+    ultimo.edad = E;
+  }
+
+  // Histograma de la edad: lo usan la sección La edad y el informe.
+  function histograma(cont, E, alto, papel) {
     var mu = E.muestras, hi = A.percentil(mu, 0.995), lo = 0, nb = 50, ancho = (hi - lo) / nb || 1, cuentas = new Array(nb).fill(0);
     mu.forEach(function (t) { var k = Math.floor((t - lo) / ancho); if (k >= 0 && k < nb) cuentas[k]++; });
     var xs = cuentas.map(function (_, k) { return lo + (k + 0.5) * ancho; }), ys = cuentas.map(function (c) { return c / mu.length / ancho; });
-    G.grafico($("g-edad"), { titulo: "Distribución de la edad", alto: 260, etqX: "Edad (ka)", etqY: "Densidad (1/ka)", limX: [0, hi], limY: [0, Math.max.apply(null, ys) * 1.12],
-      series: [{ tipo: "barras", x: xs, y: ys, ancho: ancho, clase: "s-edad", texto: "Monte Carlo (" + mu.length + " muestras)" }],
-      bandas: [{ x0: E.p16, x1: E.p84, clase: "banda68" }], lineasV: [{ x: E.mediana, clase: "s-mediana", texto: "mediana" }], leyenda: "arriba-der" });
-    var kTxt = kap.modo === "normal" ? "κ = " + sig(kap.media) + " ± " + sig(kap.sd) + " m²/ka (normal, truncada en 0)" : "κ entre " + sig(kap.min) + " y " + sig(kap.max) + " m²/ka (lognormal, ese es su intervalo de 95 %)";
-    $("r-nota-edad").textContent = "Edad = (κt" + (sesgo ? " − " + sig(sesgo) + " m² del DEM" : "") + ") / κ, combinando la distribución de κt del ajuste" + (ultimo.opc.angulos.length > 1 ? " (mezcla de los tres ángulos iniciales)" : "") + " con " + kTxt + ". La franja marca el intervalo de 68 %." + (dos ? " Con dos eventos, el histograma es el de un solo evento; las edades de cada evento están arriba." : "");
-    ultimo.edad = E;
+    G.grafico(cont, { titulo: "Distribución de la edad", alto: alto || 260, ancho: papel, etqX: "Edad (ka, miles de años)", etqY: "Densidad (1/ka)", limX: [0, hi], limY: [0, Math.max.apply(null, ys) * 1.12],
+      series: [{ tipo: "barras", x: xs, y: ys, ancho: ancho, clase: "s-edad" }],
+      bandas: [{ x0: E.p16, x1: E.p84, clase: "banda68" }], lineasV: [{ x: E.mediana, clase: "s-mediana", texto: "mediana" }], leyenda: false });
   }
+  function textoKappa(kap) { return kap.modo === "normal" ? "κ = " + sig(kap.media) + " ± " + sig(kap.sd) + " m²/ka (normal, truncada en 0)" : "κ entre " + sig(kap.min) + " y " + sig(kap.max) + " m²/ka (lognormal, ese es su intervalo de 95 %)"; }
+  function mostrarEdad() {
+    var R = resultado(), falta = !R ? "Falta κt: ajusta un perfil o pon el salto y la pendiente." : !$("k-preset").value ? "Elige κ en El clima." : !R.E ? $("k-preset").value === "ninguno" ? "Sin κ de tu zona no hay edad en años. κt sirve para comparar escarpes del mismo lugar y material." : "Revisa los valores de κ en El clima." : "";
+    $("t-falta").textContent = falta; $("t-contenido").classList.toggle("oculto", !!falta);
+    if (falta) return;
+    var E = R.E, cif = [];
+    if (R.eventos) R.eventos.forEach(function (e) { cif.push(cifra(e.cual === "viejo" ? "Evento antiguo" : "Evento reciente", sig(e.E.mediana) + " ka", "68 %: " + sig(e.E.p16) + "–" + sig(e.E.p84) + ". 95 %: " + sig(e.E.p2) + "–" + sig(e.E.p97) + " ka", true)); });
+    else cif.push(cifra("Edad", sig(E.mediana) + " ka", "68 %: " + sig(E.p16) + "–" + sig(E.p84) + ". 95 %: " + sig(E.p2) + "–" + sig(E.p97) + " ka", true));
+    $("t-cifras").innerHTML = cif.join("");
+    histograma($("g-edad"), E);
+    $("r-nota-edad").textContent = "Edad = (κt" + (R.sesgo ? " − " + sig(R.sesgo) + " m² del DEM" : "") + ") / κ, combinando " + (R.fuente === "pendiente" ? "κt = " + sig(R.kt.mediana) + " m² de la pendiente, sin su error de medida," : "la distribución de κt del ajuste" + (ultimo.opc.angulos.length > 1 ? " (mezcla de los tres ángulos iniciales)" : "")) + " con " + textoKappa(R.kappa) + ". 30 000 combinaciones al azar (Monte Carlo); la franja marca el intervalo de 68 %." + (R.eventos ? " Con dos eventos, el histograma es el de un solo evento; las edades de cada evento están arriba." : "");
+  }
+  $("t-fuente").addEventListener("change", function () { mostrarEdad(); guardar(); });
   function cifra(t, v, s, dest) { return "<div class='cifra" + (dest ? " destacada" : "") + "'><span>" + esc(t) + "</span><b>" + esc(v) + "</b>" + (s ? "<small>" + esc(s) + "</small>" : "") + "</div>"; }
 
-  function avisos(E, sesgo) {
+  function avisos(cero, sesgo) {
     var out = [], R = ultimo.res, C = R.combinado, k = Math.floor((C.porAngulo.length - 1) / 2);
     var iv = C.porAngulo[k].intervalo95;
     if (iv.abiertoArriba || iv.abiertoAbajo || C.percentiles.masaBorde > 0.01) out.push("El perfil no acota bien κt (el intervalo llega al borde de lo que se puede resolver). Mide un perfil más largo o con menos ruido.");
@@ -306,7 +413,7 @@
       if (chi > gl + 3 * Math.sqrt(2 * gl) + 1) out.push("Los perfiles no son coherentes con un solo κt (χ² de dispersión " + sig(chi) + " para " + gl + " grados de libertad): o no tienen la misma edad o su incertidumbre está subestimada. Mira las curvas de cada perfil.");
     }
     if (sesgo > 0 && sesgo > 0.3 * C.percentiles.p50) out.push("Más del 30 % de κt podría deberse al suavizado del DEM. Con un DEM de este tamaño de píxel la edad es poco confiable: usa LiDAR o un levantamiento de campo.");
-    if (E.fraccionCero > 0.02) out.push("En el " + sig(E.fraccionCero * 100) + " % de las muestras, κt corregido por el DEM sale ≤ 0: el escarpe es demasiado angosto para este DEM.");
+    if (cero > 0.02) out.push("En el " + sig(cero * 100) + " % de las muestras, κt corregido por el DEM sale ≤ 0: el escarpe es demasiado angosto para este DEM.");
     if (ultimo.opc.eventos === 2) out.push("Con dos eventos, la parte del desplazamiento de cada uno se fija de antemano (de una trinchera o de la forma del escarpe). Si esa proporción está mal, las dos edades también.");
     return out;
   }
@@ -323,7 +430,7 @@
   }
 
   function noLineal() {
-    var R = ultimo.res, t = ["<p class='nota'>Con la misma geometría del ajuste lineal, el perfil se integra con la ley de transporte de Andrews y Bucknam (1987), q = K(1 + 5S²)S, y se busca el Kt que mejor lo reproduce. Si el RMS no lineal es claramente menor, la forma del escarpe se explica mejor con transporte no lineal y la edad lineal podría estar sesgada. No se convierte en edad porque K no es comparable con el κ calibrado con difusión lineal.</p><div class='tabla'><table><thead><tr><th>Perfil</th><th class='num'>κt lineal (m²)</th><th class='num'>RMS lineal (cm)</th><th class='num'>Kt no lineal (m²)</th><th class='num'>RMS no lineal (cm)</th></tr></thead><tbody>"];
+    var R = ultimo.res, t = ["<p class='nota'>Con la misma geometría del ajuste lineal, el perfil se integra con la ley de transporte de Andrews y Bucknam (1987), q = K(1 + 5S²)S, y se busca el Kt que mejor lo reproduce. Si el RMS no lineal es claramente menor, la forma del escarpe se explica mejor con transporte no lineal y la edad lineal podría estar sesgada. No se convierte en edad porque K no es comparable con el κ calibrado con difusión lineal.</p><div class='tabla' tabindex='0' role='region' aria-label='Tabla, se desliza de lado'><table><thead><tr><th>Perfil</th><th class='num'>κt lineal (m²)</th><th class='num'>RMS lineal (cm)</th><th class='num'>Kt no lineal (m²)</th><th class='num'>RMS no lineal (cm)</th></tr></thead><tbody>"];
     R.perfiles.forEach(function (r, i) {
       t.push("<tr><td>" + esc(ultimo.perfiles[i].id) + "</td><td class='num'>" + sig(r.central.ajuste.mejor.kt) + "</td><td class='num'>" + sig(r.central.inc.rms * 100) + "</td><td class='num'>" + sig(r.noLineal.Kt) + "</td><td class='num'>" + sig(r.noLineal.rms * 100) + "</td></tr>");
     });
@@ -334,10 +441,10 @@
   // ------------------------------------------------------------------ exportar
   // El nombre del perfil es texto libre: entre comillas si lleva comas, y sin que Excel lo tome por fórmula.
   function celdaCsv(t) { t = String(t); if (/^[=+@]/.test(t)) t = "'" + t; return /[",\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; }
-  $("x-svg").addEventListener("click", function () { var s = $("g-perfil").querySelector("svg"); if (!s) return avisoEstado("Primero ajusta un perfil."); descargar("ajuste-escarpe.svg", G.svgTexto(s), "image/svg+xml"); });
-  $("x-png").addEventListener("click", function () { var s = $("g-perfil").querySelector("svg"); if (!s) return avisoEstado("Primero ajusta un perfil."); G.aPNG(s, 3, function (b) { descargar("ajuste-escarpe.png", b); }); });
+  $("x-svg").addEventListener("click", function () { var s = vigente() && G.completo($("g-perfil")); if (!s) return avisoEstado("Primero ajusta un perfil."); descargar("ajuste-escarpe.svg", G.svgTexto(s), "image/svg+xml"); });
+  $("x-png").addEventListener("click", function () { var s = vigente() && G.completo($("g-perfil")); if (!s) return avisoEstado("Primero ajusta un perfil."); G.aPNG(s, 3, function (b) { descargar("ajuste-escarpe.png", b); }); });
   $("x-csv").addEventListener("click", function () {
-    if (!ultimo) return avisoEstado("Primero ajusta un perfil.");
+    if (!vigente()) return avisoEstado("Primero ajusta un perfil.");
     var t = ["perfil,puntos,angulo_inicial_grados,dos_a_m,b,x0_m,kt_m2,kt68_inf,kt68_sup,rms_m"];
     ultimo.res.perfiles.forEach(function (r, i) {
       r.porAngulo.forEach(function (pa) {
@@ -352,7 +459,7 @@
     descargar("resultados-escarpe.csv", t.join("\n"), "text/csv");
   });
   $("x-modelo").addEventListener("click", function () {
-    if (!ultimo) return avisoEstado("Primero ajusta un perfil.");
+    if (!vigente()) return avisoEstado("Primero ajusta un perfil.");
     var t = ["perfil,distancia_m,elevacion_m,modelo_m,residuo_m"];
     ultimo.perfiles.forEach(function (p, i) {
       var m = ultimo.res.perfiles[i].central.ajuste.mejor, zm = D.perfil(p.x, { z0: m.z0, b: m.b, x0: m.x0, c: m.c, quiebre: m.quiebre, eventos: [{ a: m.a, kt: m.kt }] });
@@ -366,11 +473,13 @@
     (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(function () { avisoEstado("Enlace copiado."); }, function () { window.prompt("Copia este enlace:", url); });
   });
   $("x-borrar").addEventListener("click", function () {
+    if (!window.confirm("¿Borrar los perfiles, las medidas y los datos del escarpe?")) return;
     try { localStorage.removeItem(CLAVE); } catch (e) { /* nada */ }
-    location.hash = ""; inicial(true);
+    history.replaceState(null, "", location.pathname); location.reload();
   });
 
   // ------------------------------------------------------------------ pendiente y desplazamiento
+  var EJ_MED = "# Ejemplo sintético: κt = 10 m², cara inicial de 33°, ruido de 0.8° en la pendiente\n# 2a (m), θ máx (°), b\n1.2, 8.0, 0.060\n2.0, 12.5, 0.045\n3.0, 16.8, 0.048\n4.5, 22.5, 0.061\n6.0, 25.1, 0.047\n8.0, 28.6, 0.062";
   var HANKS = [{ kt: 9, alfa: 0.5 }, { kt: 16, alfa: 0.6 }, { kt: 25, alfa: 0.7 }];
   function calcularPendiente() {
     var leidas = Perfil.leerMediciones($("s-texto").value), datos = leidas.datos, avisos = [];
@@ -411,10 +520,11 @@
     }).join("") + "</tbody>" : "";
     guardar();
   }
+  $("s-ejemplo").addEventListener("click", function () { if ($("s-texto").value.trim() && !ejemploMediciones() && !window.confirm("¿Cambiar tus medidas por las del ejemplo?")) return; $("s-texto").value = EJ_MED; calcularPendiente(); });
   $("s-calcular").addEventListener("click", calcularPendiente);
   ["s-hanks", "s-cara"].forEach(function (id) { $(id).addEventListener("change", calcularPendiente); });
   $("s-desde-ajuste").addEventListener("click", function () {
-    if (!ultimo) return avisoEstado("Primero ajusta perfiles en la primera pestaña.");
+    if (!vigente()) return avisoEstado("Primero ajusta perfiles en «El perfil».");
     var t = ultimo.res.perfiles.map(function (r) {
       var m = r.central.ajuste.mejor;
       return [Math.abs(2 * m.a).toFixed(2), grados(Math.abs(D.pendienteCentro(m.a, m.b, m.c, m.kt))).toFixed(1), (Math.sign(m.a) * m.b).toFixed(3)].join(", ");
@@ -428,7 +538,9 @@
     var dosA = num("f-2a"), b = num("f-b"), ang = num("f-ang"), kap = num("f-k");
     var edades = N.lista($("f-edades").value);
     if (!edades.every(function (v) { return v >= 0; })) avisoEstado("No entendí todas las edades. Con coma decimal, sepáralas con punto y coma: 0,5; 2.");
-    edades = edades.filter(function (v) { return v >= 0; }).sort(function (p, q) { return p - q; }).slice(0, 8);
+    edades = edades.filter(function (v) { return v >= 0; });
+    if (num("f-edad") >= 0 && edades.indexOf(num("f-edad")) < 0) edades = [num("f-edad")].concat(edades.slice(0, 7));
+    edades = edades.sort(function (p, q) { return p - q; }).slice(0, 8);
     if (!(dosA > 0) || !isFinite(b) || !(ang > 0) || !(kap > 0)) return;
     var c = ang >= 89.99 ? Infinity : Math.tan(ang * Math.PI / 180), a = dosA / 2;
     var ktMax = kap * (edades[edades.length - 1] || 1), ancho = Math.max(6 * Math.sqrt(ktMax) + (isFinite(c) ? D.semiancho(a, b, c) : 0), dosA * 3, 10);
@@ -464,28 +576,47 @@
       filas.map(function (f) { return "<tr><td class='num'>" + sig(f.t) + "</td><td class='num'>" + sig(f.kt) + "</td><td class='num'>" + f1(f.th, 1) + "°</td>" + (nl ? "<td class='num'>" + f1(f.thNL, 1) + "°</td>" : "") + "</tr>"; }).join("") + "</tbody>";
     guardar();
   }
-  ["f-2a", "f-b", "f-ang", "f-k", "f-edades"].forEach(function (id) { $(id).addEventListener("change", dibujarDirecto); });
+  ["f-edad", "f-2a", "f-b", "f-ang", "f-k", "f-edades"].forEach(function (id) { $(id).addEventListener("change", dibujarDirecto); });
   $("f-nl").addEventListener("change", dibujarDirecto);
 
   // ------------------------------------------------------------------ inicio
-  function inicial(forzar) {
-    var e = null;
-    if (!forzar) {
-      if (location.hash.indexOf("#d=") === 0) { try { e = JSON.parse(decodeURIComponent(location.hash.slice(3))); } catch (x) { e = null; } }
-      if (!e) { try { e = JSON.parse(localStorage.getItem(CLAVE) || "null"); } catch (x) { e = null; } }
+  function ruta() {
+    var h = location.hash.slice(1);
+    if (h.indexOf("ficha-") === 0 && window.Fichas.existe(h.slice(6))) window.Fichas.abrir(h.slice(6), true);
+    else if (h === "informe") window.Informe.abrir(true);
+    else if (esPanel(h)) abrirPanel(h, true);
+    else vista("inicio", "inicio", true);
+  }
+  function inicial() {
+    var e = null, enlace = false;
+    if (location.hash.indexOf("#d=") === 0) { try { e = JSON.parse(decodeURIComponent(location.hash.slice(3))); enlace = !!e; } catch (x) { e = null; } }
+    if (!e) { try { e = JSON.parse(localStorage.getItem(CLAVE) || "null"); } catch (x) { e = null; } }
+    if (e && typeof e !== "object") e = null;
+    // La versión anterior guardaba sola el ejemplo inicial: si sigue intacto, no son datos de la persona.
+    if (e && !e.v && !enlace) {
+      if (e["p-texto"] === Ejemplos.generar("uno").texto) { e["p-texto"] = ""; e["k-preset"] = ""; }
+      if (String(e["s-texto"] || "").trim() === EJ_MED) e["s-texto"] = "";
     }
-    $("k-preset").value = KAPPA[0].id; aplicarPreset(false);
-    $("s-texto").value = "# Ejemplo sintético: κt = 10 m², cara inicial de 33°, ruido de 0.8° en la pendiente\n# 2a (m), θ máx (°), b\n1.2, 8.0, 0.060\n2.0, 12.5, 0.045\n3.0, 16.8, 0.048\n4.5, 22.5, 0.061\n6.0, 25.1, 0.047\n8.0, 28.6, 0.062";
-    if (e) {
-      ponerEstado(e);
-      aplicarPreset(true);
-      visibles(); resumenPerfiles();
-      if ($("p-texto").value.trim()) ajustar();
-    } else {
-      cargarEjemplo(Ejemplos.generar("uno"));
-    }
+    if (e) ponerEstado(e);
+    aplicarPreset(true); visibles(); resumenPerfiles();
+    arrancando = false;
+    if (enlace) { var in_ = e["p-texto"] && String(e["p-texto"]).trim() ? "ajuste" : "pendiente"; guardar(); history.replaceState(null, "", "#" + in_); }
+    ruta(); alDia();
   }
   if (window.Metodologia) Metodologia.pintar($("metodologia"));
-  visibles();
-  inicial(false);
+  window.addEventListener("popstate", ruta);
+
+  // Lo que usan las fichas y el informe.
+  window.Escarpes = {
+    $: $, num: num, leer: N.numero, sig: sig, f1: f1, esc: esc, grados: grados, vista: vista, abrirPanel: abrirPanel, aviso: avisoEstado, visibles: visibles, guardar: guardar,
+    poner: function (id, v) { var el = $(id); if (el.type === "checkbox") el.checked = !!v; else el.value = v; },
+    perfiles: perfilesActuales, ultimo: function () { return vigente() ? ultimo : null; }, alDia: alDia, ajustando: function () { return enCurso ? Math.round(progreso * 100) : -1; }, fallo: function () { return falloAjuste; },
+    mediciones: medicionesActuales, resultado: resultado, fuentes: fuentes, fuente: fuente, kappa: kappaActual, preset: function () { return KAPPA.filter(function (k) { return k.id === $("k-preset").value; })[0] || null; },
+    ponerPreset: function (id) { $("k-preset").value = id; aplicarPreset(false); actualizarEdades(); guardar(); }, textoKappa: textoKappa, revisarEdades: actualizarEdades,
+    avisos: function () { return vigente() ? avisos(resultado("perfil").cero, sesgoActual()) : []; }, parModelo: parModelo, dibujarPerfil: graficoPerfil, histograma: histograma, sesgo: sesgoActual,
+    ejemploPerfil: ejemploPerfil, ejemploMediciones: ejemploMediciones, abrirEjemplo: function () {
+      var propio = ($("p-texto").value.trim() && !ejemploPerfil()) || ($("s-texto").value.trim() && !ejemploMediciones());
+      if (propio && !window.confirm("El ejemplo reemplaza tu perfil y tus medidas. ¿Abrirlo?")) return; $("s-texto").value = EJ_MED; cargarEjemplo(Ejemplos.generar("uno")); $("e-nombre").value = $("e-nombre").value || "Escarpe de ejemplo"; guardar(); }
+  };
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", inicial); else inicial();
 })();
