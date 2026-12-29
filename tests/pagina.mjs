@@ -69,9 +69,17 @@ async function revisar(nombre, ancho, alto, movil) {
     if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text);
     return r.result.value;
   };
+  // Una pausa fija puede terminar antes de cargar el documento o el trabajador.
+  async function esperar(condicion) {
+    const hasta = Date.now() + 60000;
+    do {
+      if (await evaluar(condicion)) return true;
+      await pausa(100);
+    } while (Date.now() < hasta);
+    return false;
+  }
   await pedir("Page.navigate", { url: base }, s);
-  for (let i = 0; i < 100 && (await evaluar("document.readyState")) !== "complete"; i++) await pausa(100);
-  await pausa(1500);
+  if (!await esperar("document.readyState === 'complete' && !!window.Escarpes")) throw new Error("La página no terminó de cargar");
   const sobra = () => evaluar("document.documentElement.scrollWidth - document.documentElement.clientWidth");
   if (!(await evaluar("document.title"))) fallos.push(nombre + ": la página no tiene título");
   const botones = "[...document.querySelectorAll('[role=tab], .pestanas button')]", n = await evaluar(botones + ".length");
@@ -96,7 +104,7 @@ async function revisar(nombre, ancho, alto, movil) {
     const clic = async (s, r) => { const b = (r || document).querySelector(s); if (!b) throw new Error('falta ' + s); b.click(); await e(60); };
     const pon = async (s, x) => { const i = v.querySelector(s); if (!i) throw new Error('falta ' + s); i.value = x; i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true })); await e(50); };
     const espero = (c, t) => { if (!c) malas.push(t); };
-    const ajuste = async () => { for (let i = 0; i < 300 && !X.ultimo(); i++) await e(50); await e(80); if (!X.ultimo()) throw new Error('el ajuste no terminó: ' + X.fallo()); };
+    const ajuste = async () => { for (let i = 0; i < 1200 && !X.ultimo() && !X.fallo(); i++) await e(50); await e(80); if (!X.ultimo()) throw new Error('el ajuste no terminó: ' + X.fallo()); };
     const abre = async (k) => { await clic('#v-inicio'); await clic('[data-ficha=' + k + ']'); };
     for (const k of Fichas.lista) { await abre(k); espero(document.documentElement.scrollWidth <= innerWidth + 1, 'la ficha vacía ' + k + ' se sale'); espero(!/NaN|undefined|null|Infinity/.test(v.innerHTML), 'ficha vacía ' + k + ' con valores rotos'); }
     Informe.abrir(); await e(60); espero(/Todavía no hay datos/.test(hoja()) && id('n-pdf').disabled, 'informe sin datos');
@@ -140,14 +148,19 @@ async function revisar(nombre, ancho, alto, movil) {
   // Segunda visita con datos guardados: el inicio, una ficha y el informe salen con lo suyo.
   for (const [h, que] of [["", ".ficha.lista"], ["#ficha-edad", "#vista-ficha .f-caja"], ["#informe", "#hoja h3"], ["#clima", "#clima.activo"]]) {
     await pedir("Page.navigate", { url: "about:blank" }, s); await pausa(150);
-    await pedir("Page.navigate", { url: base + h }, s); await pausa(1500);
-    if (!(await evaluar(`document.querySelectorAll('${que}').length`))) fallos.push(`${nombre}: al volver, «${h || "inicio"}» sale vacío`);
+    await pedir("Page.navigate", { url: base + h }, s);
+    if (!await esperar(`document.readyState === "complete" && !!document.querySelector('${que}')`)) fallos.push(`${nombre}: al volver, «${h || "inicio"}» sale vacío`);
   }
-  // Un enlace de la versión anterior abre su perfil ajustado.
+  // Un enlace de la versión anterior abre su perfil ajustado sin sobrescribir los datos locales.
+  const guardado = await evaluar("localStorage.getItem('escarpes-difusion-v1')");
   await pedir("Page.navigate", { url: "about:blank" }, s); await pausa(150);
   await pedir("Page.navigate", { url: base + "?enlace#d=" + encodeURIComponent(JSON.stringify({ "p-texto": "0 0\n1 0\n2 0\n3 0\n4 0.02\n5 0.1\n6 0.4\n7 0.9\n8 1.4\n9 1.8\n10 1.95\n11 2\n12 2\n13 2\n14 2", "k-preset": "avouac93", "k-modo": "rango", "k-1": "1", "k-2": "6" })) }, s); await pausa(4000);
+  await esperar("!!window.Escarpes && (Escarpes.ultimo() !== null || !!Escarpes.fallo())");
   const enl = await evaluar("document.body.dataset.vista + location.hash + !!Escarpes.ultimo()");
   if (enl !== "detalle#ajustetrue") fallos.push(nombre + ": un enlace anterior no abre su perfil: " + enl);
+  if (!guardado || guardado !== await evaluar("localStorage.getItem('escarpes-difusion-v1')")) fallos.push(nombre + ": el enlace sustituyó los datos locales");
+  const sinKappa = await evaluar("(() => { Escarpes.ponerPreset('propio'); return !Escarpes.kappa() && !Escarpes.resultado()?.E; })()");
+  if (!sinKappa) fallos.push(nombre + ": se usó un κ propio sin introducirlo");
   await evaluar("localStorage.clear()");
   oyentes.splice(oyentes.indexOf(oir), 1);
   await pedir("Target.closeTarget", { targetId });

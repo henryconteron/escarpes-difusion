@@ -2,6 +2,20 @@
 
 Lo más reciente va primero. En negrita, lo que puede cambiar un resultado anterior.
 
+## Sin publicar
+
+- **Un perfil plano o recto ya no da una edad.** Se avisa de que no hay un escarpe que ajustar.
+- **Con dos eventos se ajusta un solo perfil**, y el CSV y el error del ajuste salen de ese modelo, no del de un evento.
+- **Un κ propio empieza vacío y el ejemplo ya no elige κ por ti.**
+- Los intervalos muy estrechos se calculan con más detalle.
+- Corregida la explicación de la línea de costa Bonneville. Con el κ original de Hanks et al. (1984) las edades son 1.16 veces las del κ convertido, y no 1.4. Los 18 ka se presentan como supuesto. Las curvas son las de su figura 13.
+- En clima húmedo ya no se afirma que los κ publicados den edades demasiado viejas. Sin calibración local no se sabe hacia dónde se desvían.
+- Las mediciones de pendiente se guardan al escribirlas. Antes se perdían si no pulsabas «Calcular».
+- Al abrir un enlace, tu trabajo guardado queda intacto hasta que decidas guardarlo.
+- Tocar un enlace con la página ya abierta ahora lo aplica. Antes no pasaba nada.
+- Se incorpora `geo-nucleo` 0.3.0. **Una edad o un κt escrito como «,5» se lee como 0,5.** Antes podía dibujarse la curva de 5. Comprueba las edades y las curvas al abrir un enlace o un guardado antiguo. Para un solo decimal escribe «0.5».
+- Con los mismos datos, los ajustes y las edades salen iguales que antes.
+
 ## 2026-12-25
 
 - Entrada nueva por fichas: el perfil, la pendiente, el clima, la edad y el tiempo. Cada una muestra el corte del escarpe con la forma que da el modelo.

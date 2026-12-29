@@ -10,7 +10,7 @@
   function plural(n, uno, varios) { return n + " " + (n === 1 ? uno : varios); }
   // Años con dos cifras significativas: la incertidumbre de κ no da para más.
   function anios(ka) {
-    var a = ka * 1000; if (!isFinite(a)) return "—"; if (a < 1) return "0";
+    var a = ka * 1000; if (!isFinite(a)) return "—"; if (a === 0) return "0"; if (a < 1) return "menos de 1";
     var m = Math.pow(10, Math.max(0, Math.floor(Math.log10(a)) - 1));
     return String(Math.round(Math.round(a / m) * m)).replace(/\B(?=(\d{3})+$)/g, "\u202f");
   }
@@ -45,27 +45,30 @@
       refs.pe = 1;
       sup.push(ang ? "En el perfil, la cara nació vertical." : "En el perfil, la cara nació con " + v("m-ang") + "°" + (+v("m-dang") > 0 ? " ± " + v("m-dang") + "°" : "") + ", el ángulo de reposo del material suelto.");
       if (U.origen === "dem") sup.push("El perfil viene de un DEM de " + v("d-pixel") + " m. " + (R.perfil.sesgo ? "Se restan " + sig(R.perfil.sesgo) + " m² a κt por el suavizado del píxel." : "No se corrigió el suavizado del píxel."));
-      if (U.opc.eventos === 2) sup.push("Hubo dos sismos y el último hizo el " + v("m-frac") + " % del salto.");
+      if (U.opc.eventos === 2) sup.push("Se suponen dos sismos. Al último se le asigna el " + v("m-frac") + " % del salto. Los intervalos de cada evento fijan el ángulo central y la posición del centro de la malla.");
       else sup.push("Todo el salto se formó de una vez. Si hubo varios sismos, la edad queda entre la del primero y la del último.");
       if (U.perfiles.length > 1) sup.push("Los " + U.perfiles.length + " perfiles tienen la misma edad.");
+      E.perfiles().avisos.forEach(function (t) { revisar.push(t); });
       E.avisos().forEach(function (t) { var d = document.createElement("div"); d.innerHTML = t; revisar.push(d.textContent); });
       if (U.opc.eventos === 2 || U.res.perfiles.some(function (r) { return r.noLineal; })) R.nl = U.res.perfiles.filter(function (r) { return r.noLineal && r.noLineal.rms < 0.8 * r.central.inc.rms; }).length;
       if (R.nl) { refs.ab = 1; revisar.push("El modelo no lineal de Andrews y Bucknam (1987) reproduce mejor la forma" + (U.perfiles.length > 1 ? " de " + plural(R.nl, "perfil", "perfiles") : "") + ": la edad lineal podría estar sesgada."); }
       if (revisar.some(function (t) { return /Wallace/.test(t); })) refs.wa = 1;
     } else if (v("p-texto")) falta.push(E.ajustando() >= 0 ? "El ajuste del perfil todavía está en marcha." : "Un perfil que se pueda ajustar. " + E.fallo());
     if (M.filas.length) {
+      if (/^# Derivado del ajuste/m.test(v("s-texto"))) revisar.push("La lista contiene datos derivados del ajuste de un evento, sin corregir el DEM. No constituyen una comprobación independiente.");
       refs.ba = 1; refs.ha = 1;
-      sup.push("Con la pendiente, la cara nació " + (isFinite(M.c) ? "con " + v("s-ang") + "°" : "vertical") + ". El resultado no incluye el error con que se midieron el salto y los ángulos.");
+      if (isNaN(M.c)) falta.push("Revisar el ángulo inicial de La pendiente.");
+      else sup.push("Con la pendiente, la cara nació " + (isFinite(M.c) ? "con " + v("s-ang") + "°" : "vertical") + ". El resultado no incluye el error con que se midieron el salto y los ángulos.");
       M.filas.forEach(function (f, i) {
         var n = M.filas.length > 1 ? "Medida " + (i + 1) + ": " : "";
-        if (isNaN(f.kt)) revisar.push(n + "la pendiente del escarpe no supera a la del terreno; revisa los dos ángulos.");
+        if (isNaN(f.kt)) return;
         else if (f.kt === 0) revisar.push(n + "la pendiente es igual o mayor que la inicial supuesta. Es un escarpe muy joven o con cara libre, y este método no da su edad.");
         else if (!isFinite(f.kt)) revisar.push(n + "la pendiente casi no se distingue de la del terreno: κt no tiene límite.");
       });
       if (M.kts.length > 1 && M.kts[M.kts.length - 1] > 4 * M.kts[0]) revisar.push("Las medidas dan κt de " + sig(M.kts[0]) + " a " + sig(M.kts[M.kts.length - 1]) + " m²: puede que no todas sean del mismo escarpe o de la misma edad.");
     }
     if (M.malas.length) falta.push("Corregir " + (M.malas.length === 1 ? "la línea " : "las líneas ") + unir(M.malas.slice(0, 6)) + " de La pendiente.");
-    if (R.perfil && R.pend) {
+    if (R.perfil && !R.perfil.eventos && R.pend && !/^# Derivado del ajuste/m.test(v("s-texto")) && !!E.ejemploPerfil() === !!E.ejemploMediciones()) {
       var c = R.perfil.kt, m = R.pend.kt.mediana;
       // La pendiente no trae su error: con una medida se prueba un grado más y uno menos; con varias, lo que varían entre ellas.
       var f0 = M.filas.filter(function (f) { return isFinite(f.kt) && f.kt > 0; })[0].d, uno = M.kts.length === 1;
@@ -91,7 +94,13 @@
   function lista(l) { return "<ul>" + l.map(function (t) { return "<li>" + esc(t) + "</li>"; }).join("") + "</ul>"; }
   function seccion(t, h) { return h ? "<section><h3>" + t + "</h3>" + h + "</section>" : ""; }
   function salto(U, i) { var p = E.parModelo(i); return Math.abs(2 * p.eventos.reduce(function (s, e) { return s + e.a; }, 0)); }
-  function ejemplo(R) { var l = []; if (E.ejemploPerfil()) l.push("el perfil"); if (E.ejemploMediciones()) l.push("las medidas de pendiente"); return l.length ? "Datos de ejemplo: " + unir(l) + (l.length > 1 || /medidas/.test(l[0]) ? " son sintéticos" : " es sintético") + ", no de un escarpe real." : ""; }
+  function ejemplo(R) { var l = []; if (E.ejemploPerfil()) l.push("el perfil"); if (E.ejemploMediciones()) l.push("las medidas de pendiente"); return l.length ? "Datos de ejemplo: " + unir(l) + ". Incluyen datos sintéticos o derivados. No interpretar sus resultados como mediciones reales." : ""; }
+  function intervalosEventos(r) {
+    return r.eventos.map(function (e) {
+      var k = e.kt;
+      return "κt del " + (e.cual === "viejo" ? "primer" : "último") + " sismo, " + sig(k.mediana) + " m² (68 % de " + sig(k.p16) + " a " + sig(k.p84) + " m², 95 % de " + sig(k.p2) + " a " + sig(k.p97) + " m²).";
+    });
+  }
   function bloqueEdad(R) {
     var q = R.edad; if (!q || !q.E) return "";
     var l = q.eventos ? q.eventos.map(function (e) { return [e.cual === "viejo" ? "Primer sismo" : "Último sismo", e.E]; }).reverse() : [["Edad del escarpe", q.E]];
@@ -104,23 +113,24 @@
     if (!ok) { h.innerHTML = "<h2 class='inf-tit'>" + esc(v("e-nombre") || "Tu informe") + "</h2><p>Todavía no hay datos. Con un perfil o con dos medidas ya sale el informe.</p><p><button type='button' class='boton' data-volver>Elegir qué tienes</button></p>"; return false; }
     E.alDia();
     var R = reunir(), U = R.U, M = R.M, cif = [], q = R.edad, ej = ejemplo(R);
-    if (U) { var ss = U.perfiles.map(function (_, i) { return salto(U, i); }), a = sig(Math.min.apply(null, ss)), b = sig(Math.max.apply(null, ss)); cif.push(["perfil", "Salto vertical", a === b ? a : a + " a " + b, "m"]); }
+    var ilustrarPerfil = U && R.fuente !== "pendiente";
+    if (ilustrarPerfil) { var ss = U.perfiles.map(function (_, i) { return salto(U, i); }), a = sig(Math.min.apply(null, ss)), b = sig(Math.max.apply(null, ss)); cif.push(["perfil", "Salto vertical", a === b ? a : a + " a " + b, "m"]); }
     else if (M.filas.length === 1) cif.push(["pendiente", "Salto vertical", sig(M.filas[0].d.dosA), "m"]);
     if (q && !q.eventos) cif.push([R.fuente, "Suavizado, κt", sig(q.kt.mediana), "m²"]);
     if (q && q.eventos) q.eventos.forEach(function (e) { cif.push(["perfil", e.cual === "viejo" ? "κt del primer sismo" : "κt del último sismo", sig(e.kt.mediana), "m²"]); });
     if (q && q.E) { var e0 = q.eventos ? q.eventos[1].E : q.E; cif.push(["edad", q.eventos ? "Edad del último sismo" : "Edad", rango(e0), "años"]); }
     var esc1 = null, k = R.k, lugar = LUGAR(k);
-    if (U) { var p0 = E.parModelo(0), pf = U.perfiles[0]; esc1 = Paisaje.escena({ w: 900, h: 330, letra: letra(h, 900), datos: { x: pf.x, z: pf.z }, par: p0, original: true, salto: sig(salto(U, 0)) + " m", lugar: lugar, texto: "Perfil medido, forma actual y forma inicial del escarpe" }); }
+    if (ilustrarPerfil) { var p0 = E.parModelo(0), pf = U.perfiles[0]; esc1 = Paisaje.escena({ w: 900, h: 330, letra: letra(h, 900), datos: { x: pf.x, z: pf.z }, par: p0, original: true, salto: sig(salto(U, 0)) + " m", lugar: lugar, texto: "Perfil medido, forma actual y forma inicial del escarpe" }); }
     else if (M.kts.length) { var f = M.filas.filter(function (z) { return isFinite(z.kt) && z.kt > 0; })[0]; esc1 = Paisaje.escena({ w: 900, h: 330, letra: letra(h, 900), a: f.d.dosA / 2, b: f.d.b, c: M.c, kt: f.kt, original: true, salto: sig(f.d.dosA) + " m", angulo: E.f1(f.d.th, 1) + "°", lugar: lugar }); }
     h.innerHTML = "<header><p class='inf-sub'>Informe de escarpe</p><h2 class='inf-tit'>" + esc(v("e-nombre") || v("e-sitio") || "Escarpe sin nombre") + "</h2><dl class='inf-datos'>" + cabecera().map(function (z) { return "<div><dt>" + z[0] + "</dt><dd>" + esc(z[1]) + "</dd></div>"; }).join("") + "</dl></header>" +
       (ej ? "<p class='aviso'>" + ej + "</p>" : "") +
       (cif.length ? "<div class='inf-cifras'>" + cif.map(function (z) { return "<div style='--tono:" + COLOR[z[0]] + "'><span>" + z[1] + "</span><b" + (String(z[2]).length > 7 ? " class='largo'" : "") + ">" + z[2] + "<small> " + z[3] + "</small></b></div>"; }).join("") + "</div>" : "") +
-      seccion("El escarpe", esc1 ? "<div class='inf-figura'>" + esc1.svg + "</div><p class='nota'>La línea discontinua es la forma que tuvo al nacer, según el modelo; la continua, la de hoy." + (U && U.perfiles.length > 1 ? " Se muestra el perfil " + esc(U.perfiles[0].id) + "." : "") + (esc1.exageracion > 1.15 || esc1.exageracion < 0.87 ? " Exageración vertical de " + sig(esc1.exageracion) + " veces." : "") + "</p>" : "") +
-      seccion("Cuándo se formó", bloqueEdad(R) + (q && q.E ? "<div class='grafico-cont' id='n-edad'></div><p class='nota'>Edad = κt / κ, con κt " + (R.fuente === "perfil" ? "del perfil" : "de la pendiente") + " y " + esc(E.textoKappa(R.kap)) + ". La franja es el 68 %.</p>" : "")) +
+      seccion("El escarpe", esc1 ? "<div class='inf-figura'>" + esc1.svg + "</div><p class='nota'>La línea discontinua es la forma que tuvo al nacer, según el modelo; la continua, la de hoy." + (ilustrarPerfil && U.perfiles.length > 1 ? " Se muestra el perfil " + esc(U.perfiles[0].id) + "." : "") + (esc1.exageracion > 1.15 || esc1.exageracion < 0.87 ? " Exageración vertical de " + sig(esc1.exageracion) + " veces." : "") + "</p>" : "") +
+      seccion("Cuándo se formó", bloqueEdad(R) + (q && q.E ? "<div class='grafico-cont' id='n-edad'></div><p class='nota'>Edad = κt / κ, con κt " + (R.fuente === "perfil" ? "del perfil" : "de la pendiente") + " y " + esc(E.textoKappa(R.kap)) + ". " + (q.eventos ? "El histograma muestra el último sismo. " : "") + "La franja, si hay dispersión, es el 68 %.</p>" : "")) +
       seccion("El perfil", U ? "<div class='grafico-cont' id='n-perfil'></div><div class='tabla' tabindex='0' role='region' aria-label='Tabla, se desliza de lado'><table><thead><tr><th>Perfil</th><th class='num'>Puntos</th><th class='num'>Salto (m)</th><th class='num'>Terreno (°)</th><th class='num'>κt (m²)</th><th class='num'>68 %</th></tr></thead><tbody>" + U.perfiles.map(function (p, i) {
         var r = U.res.perfiles[i].central, iv = A.intervalo(r.inc.kts, r.inc.dchi, 1);
-        return "<tr><td>" + esc(p.id) + "</td><td class='num'>" + p.x.length + "</td><td class='num'>" + sig(salto(U, i)) + "</td><td class='num'>" + E.f1(E.grados(Math.abs(r.ajuste.mejor.b)), 1) + "</td><td class='num'>" + sig(r.ajuste.mejor.kt) + "</td><td class='num'>" + (iv.abiertoAbajo ? "menos de " : sig(iv.lo) + " a ") + (iv.abiertoArriba ? "sin límite" : sig(iv.hi)) + "</td></tr>";
-      }).join("") + "</tbody></table></div><p class='nota'>κt con el ángulo inicial central" + (R.perfil.sesgo ? " y sin corregir el DEM" : "") + ". El valor del informe" + (U.opc.angulos.length > 1 ? " combina los tres ángulos" : "") + (U.perfiles.length > 1 ? (U.opc.angulos.length > 1 ? " y" : " combina") + " todos los perfiles" : "") + ": κt de " + sig(R.perfil.kt.p2) + " a " + sig(R.perfil.kt.p97) + " m² con 95 %.</p>" : "") +
+        return "<tr><td>" + esc(p.id) + "</td><td class='num'>" + p.x.length + "</td><td class='num'>" + sig(Math.abs(2 * r.ajuste.mejor.a)) + "</td><td class='num'>" + E.f1(E.grados(r.ajuste.mejor.b), 1) + "</td><td class='num'>" + sig(r.ajuste.mejor.kt) + "</td><td class='num'>" + (iv.abiertoAbajo ? "menos de " : sig(iv.lo) + " a ") + (iv.abiertoArriba ? "sin límite" : sig(iv.hi)) + "</td></tr>";
+      }).join("") + "</tbody></table></div><p class='nota'>κt con el ángulo inicial central" + (R.perfil.sesgo ? " y sin corregir el DEM" : "") + ". " + (R.perfil.eventos ? "La tabla corresponde a un evento de referencia. " + intervalosEventos(R.perfil).join(" ") : "El ajuste del perfil" + (U.opc.angulos.length > 1 ? " combina los tres ángulos" : "") + (U.perfiles.length > 1 ? (U.opc.angulos.length > 1 ? " y" : " combina") + " todos los perfiles" : "") + " da κt de " + sig(R.perfil.kt.p2) + " a " + sig(R.perfil.kt.p97) + " m² con 95 %.") + "</p>" : "") +
       seccion("La pendiente", M.filas.length ? "<div class='tabla' tabindex='0' role='region' aria-label='Tabla, se desliza de lado'><table><thead><tr><th class='num'>Salto (m)</th><th class='num'>Más fuerte (°)</th><th class='num'>Terreno (°)</th><th class='num'>κt (m²)</th></tr></thead><tbody>" + M.filas.map(function (f) { return "<tr><td class='num'>" + sig(f.d.dosA) + "</td><td class='num'>" + E.f1(f.d.th, 1) + "</td><td class='num'>" + E.f1(E.grados(f.d.b), 1) + "</td><td class='num'>" + (isFinite(f.kt) && f.kt > 0 ? sig(f.kt) : "sin resultado") + "</td></tr>"; }).join("") + "</tbody></table></div>" + (M.kts.length > 1 ? "<p class='nota'>Mediana de κt: " + sig(M.mediana) + " m².</p>" : "") : "") +
       seccion("¿Cuadran los datos?", (R.cuadra ? "<p class='inf-bien'>" + esc(R.cuadra) + "</p>" : "") + R.revisar.map(function (t) { return "<p class='aviso'>" + esc(t) + "</p>"; }).join("")) +
       seccion("Notas", v("e-notas") ? "<p class='inf-notas'>" + esc(v("e-notas")) + "</p>" : "") +
@@ -128,7 +138,7 @@
       seccion("Referencias", "<ul class='referencias'>" + Object.keys(REFS).filter(function (z) { return R.refs[z]; }).map(function (z) { return "<li>" + esc(REFS[z]) + "</li>"; }).join("") + "</ul>") +
       "<p class='inf-pie'>Hecho con Edad de escarpes por difusión. Es una edad por la forma del terreno: depende por completo de κ y no reemplaza una datación.</p>";
     if ($("n-perfil")) E.dibujarPerfil($("n-perfil"), 0, PAPEL ? 270 : 320, PAPEL);
-    if ($("n-edad")) E.histograma($("n-edad"), q.E, 230, PAPEL);
+    if ($("n-edad")) E.histograma($("n-edad"), q.eventos ? q.eventos[1].E : q.E, 230, PAPEL);
     return true;
   }
   function letra(caja, w) { return 13 * w / Math.max(280, Math.min(860, PAPEL || caja.clientWidth - 40 || 700)) * 1.1; }
@@ -138,10 +148,12 @@
     var R = reunir(), q = R.edad, l = [titulo()].concat(cabecera().map(function (z) { return z[0] + ": " + z[1]; })), ej = ejemplo(R);
     if (ej) l.push(ej);
     l.push("");
-    if (R.U) R.U.perfiles.forEach(function (p, i) { l.push("Perfil " + p.id + ": salto vertical " + sig(salto(R.U, i)) + " m, κt " + sig(R.U.res.perfiles[i].central.ajuste.mejor.kt) + " m²"); });
+    if (R.U) R.U.perfiles.forEach(function (p, i) { l.push("Perfil " + p.id + ": salto vertical " + sig(salto(R.U, i)) + " m, κt de referencia (un evento, cara central, sin corrección) " + sig(R.U.res.perfiles[i].central.ajuste.mejor.kt) + " m²"); });
+    if (R.perfil && R.perfil.eventos) l = l.concat(intervalosEventos(R.perfil));
     R.M.filas.forEach(function (f, i) { l.push("Medida " + (i + 1) + ": salto " + sig(f.d.dosA) + " m, pendiente " + E.f1(f.d.th, 1) + "°, terreno " + E.f1(E.grados(f.d.b), 1) + "°" + (isFinite(f.kt) && f.kt > 0 ? ", κt " + sig(f.kt) + " m²" : "")); });
     if (R.perfil && !R.perfil.eventos) l.push("κt del perfil: " + sig(R.perfil.kt.mediana) + " m² (95 %: " + sig(R.perfil.kt.p2) + " a " + sig(R.perfil.kt.p97) + ")");
-    if (R.kap && q) l.push("κ: " + kappaTexto(R.kap) + " m²/ka");
+    if (q) l.push("Fuente del resultado: " + (q.fuente === "perfil" ? "perfil" : "pendiente, κt mediano " + sig(q.kt.mediana) + " m²"));
+    if (R.kap && q) l.push(E.textoKappa(R.kap));
     if (q && q.E) (q.eventos ? q.eventos.map(function (e) { return [e.cual === "viejo" ? "Edad del primer sismo" : "Edad del último sismo", e.E]; }) : [["Edad", q.E]]).forEach(function (z) { l.push(z[0] + ": " + rango(z[1]) + " años con 68 % (central " + anios(z[1].mediana) + "; 95 %: " + anios(z[1].p2) + " a " + anios(z[1].p97) + ")"); });
     [["¿CUADRAN LOS DATOS?", (R.cuadra ? [R.cuadra] : []).concat(R.revisar)], ["NOTAS", v("e-notas") ? [v("e-notas")] : []], ["QUÉ SE SUPUSO", R.sup], ["QUÉ FALTA", R.falta], ["REFERENCIAS", Object.keys(REFS).filter(function (z) { return R.refs[z]; }).map(function (z) { return REFS[z]; })]].forEach(function (s) {
       if (s[1].length) l = l.concat(["", s[0]], s[1].map(function (t) { return "- " + t; }));

@@ -227,7 +227,7 @@ cerca(6 / 1.1, 5.45, 0.01, "Hanks et al. (1984): Drum Mountains κt 6 m² / 1.1 
 [[1200, 105], [2500, 230], [4100, 370]].forEach(function (q) { cerca(q[0] / q[1], 11, 0.5, "Hanks et al. (1984), tabla 1, acantilado de " + q[1] + " ka: κt/edad ≈ 11 m²/ka"); });
 cerca(33 / 10, 3.3, 1e-12, "Avouac y Peltzer (1993): τ 33 m² / 10 ka = 3.3 m²/ka");
 cerca(23.04 / 18, 1.28, 0.005, "Bonneville coherente con la fórmula exacta: 23.0 m² / 18 ka ≈ 1.28 m²/ka");
-ok(K.every(function (k) { return k.texto && (k.kappa || k.id === "ninguno"); }), "todos los valores de κ tienen texto");
+ok(K.every(function (k) { return k.texto && (k.kappa || k.id === "ninguno" || k.id === "propio"); }), "todos los valores de κ tienen texto");
 ok(K[0].kappa.min === 0.64 && K[0].kappa.max === 1.92, "preset Bonneville exacto: 1.28 ± 50 %");
 
 // ------------------------------------------------------------------ 8. lectura de perfiles
@@ -301,7 +301,33 @@ seccion("dibujo del escarpe con la forma del modelo");
   var p = P.leer(E.generar("uno").texto).perfiles[0], m = A.ajustarPerfil(p.x, p.z, { angulos: [33] }).central.ajuste.mejor;
   svg = S.escena({ w: 500, h: 330, a: m.a, letra: 14, datos: { x: p.x, z: p.z }, original: true, par: { z0: m.z0, b: m.b, x0: m.x0, c: m.c, eventos: [{ a: m.a, kt: m.kt }] } }).svg;
   ok((svg.match(/<circle/g) || []).length > 15 && !/NaN/.test(svg), "escena con un perfil medido");
-  ok(K.every(function (k) { return k.kappa === null ? k.id === "ninguno" : k.kappa.modo === "normal" ? k.kappa.media > 0 && k.kappa.sd > 0 : k.kappa.min > 0 && k.kappa.max > k.kappa.min; }), "κ de referencia: solo «ninguno» queda sin valor");
+  ok(K.every(function (k) { return k.id === "ninguno" || k.id === "propio" ? k.kappa === null : k.kappa.modo === "normal" ? k.kappa.media > 0 && k.kappa.sd > 0 : k.kappa.min > 0 && k.kappa.max > k.kappa.min; }), "κ de referencia: «ninguno» y «propio» no preseleccionan un valor");
+})();
+
+seccion("Regresiones de lectura, ajuste e intervalos");
+(function () {
+  var p = P.leer("distancia\tcota\tnota\n0\t10\t\n\t1\t2\n1\t0x10\t\n2\t13\t");
+  ok(p.perfiles[0].z.join() === "10,13" && p.avisos.length === 2, "no desplaza celdas ni lee cotas hexadecimales");
+  ok(P.leer("perfil;distancia;cota\n01;0;10\n1;0;20").perfiles.length === 2, "los identificadores son texto");
+  ok(!P.leer("distancia;cota (cm)\n0;100\n1;200").perfiles.length, "rechaza unidades que no sean metros");
+  ok(!P.leer("distancia,cota\n0,10,5\n1,11,5").perfiles.length, "no recorta decimales sin avisar");
+  ok(!P.leer("lon,lat,z\n0,95,2").perfiles.length, "no proyecta latitudes imposibles");
+  ok(P.leer("0;1.200\n1;1.300").avisos.length > 0, "avisa de posibles miles");
+  ok(P.leerMediciones("\t1\t2\n1.200,5\n0;10\n2;190").malas.length === 4, "pendientes sin salto, fuera de dominio y cifras ambiguas");
+  cerca(P.leerMediciones("1,5e-2 3").datos[0].dosA, 0.015, 1e-12, "exponente con coma decimal");
+  rel(D.ktDesdePendiente(1, 0.1, 0.6, 0.10001), 1e10 / Math.PI, 1e-7, "la inversión no satura en 10⁸");
+  var x = rango(-40, 40, 1), rechazo = false;
+  try { A.ajustarPerfil(x, x.map(function () { return 0; })); } catch (e) { rechazo = /salto/.test(e.message); }
+  ok(rechazo, "sin relieve no hay edad");
+  var z = x.map(function (v, i) { return 0.05 * v + 1.5 * D.erf(v / Math.sqrt(48)) + 0.001 * Math.sin(i * 1.53); });
+  var r = A.ajustarPerfil(x, z, { angulos: [Infinity] }), iv = A.combinar([r]).porAngulo[0].intervalo95;
+  ok(iv.lo < r.central.ajuste.mejor.kt && iv.hi > r.central.ajuste.mejor.kt && iv.hi - iv.lo < 0.05, "un intervalo estrecho contiene el mínimo refinado");
+  var xs = rango(-40, 40, 0.5);
+  var zs = Array.from(D.perfil(xs, { b: 0.04, z0: 0, c: Infinity, x0: 0, eventos: [{ a: 1, kt: 40 }, { a: 0.75, kt: 4 }] }));
+  var dos = A.ajusteDosEventos(xs, zs, { c: Infinity, fracciones: [4 / 7, 3 / 7], x0: 0.2, a0: 1.75, b0: 0.04, ktRef: 12 });
+  [dos.viejo, dos.joven].forEach(function (e) {
+    cerca(e.post.reduce(function (s, w) { return s + w; }, 0), 1, 1e-8, "marginal de dos eventos normalizada");
+  });
 })();
 
 console.log("\n" + (total - fallas) + " de " + total + " pruebas OK" + (fallas ? ", " + fallas + " fallaron" : ""));

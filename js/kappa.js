@@ -7,7 +7,7 @@
       id: "bonneville-exacta",
       nombre: "Lago Bonneville, coherente con esta herramienta (calculado aquí)",
       kappa: { modo: "rango", min: 0.64, max: 1.92 },
-      texto: "Hanks et al. (1984) calibraron κ = 1.1 m²/ka con su ecuación 21 (cara inicial α = 0.6, pendiente lejana β = 0.1, κt = 16 m², edad 14–15 ka en años radiocarbono). Esa ecuación pone el semiancho de la cara en a/α; la solución exacta que usa esta herramienta lo pone en a/(α − β). Para las mismas pendientes, la curva de Hanks con κt = 16 m² equivale exactamente a κt = 16·(α/(α−β))² = 23.0 m² aquí. Con la edad calibrada de la línea Bonneville, unos 18 ka (Miller et al., 2013), da κ ≈ 1.3 m²/ka; con el ±50 % de Hanks, 0.64–1.92 como intervalo de 95 %. No es un valor publicado: es la conversión que hace esta herramienta para usar la calibración de Hanks sin mezclar fórmulas.",
+      texto: "Hanks et al. (1984) calibraron κ = 1.1 m²/ka con su ecuación 21 (cara inicial α = 0.6, pendiente lejana β = 0.1, κt = 16 m², edad 14–15 ka en años radiocarbono). Esa ecuación pone el semiancho de la cara en a/α; la solución exacta que usa esta herramienta lo pone en a/(α − β). Para las mismas pendientes, la curva de Hanks con κt = 16 m² equivale exactamente a κt = 16·(α/(α−β))² = 23.0 m² aquí. Suponiendo 18 ka se obtiene κ ≈ 1.3 m²/ka. Miller et al. (2013) sitúan la inundación antes de 18 ka calibrados según una serie de fechas discordantes. No fijan una edad exacta de la línea. La herramienta interpreta el ±50 % como intervalo del 95 % de una lognormal (0.64–1.92, mediana 1.109 m²/ka). No es un valor publicado: es la conversión que hace esta herramienta para usar la calibración de Hanks sin mezclar fórmulas.",
       clima: "Árido a semiárido (Gran Cuenca), aluvión poco consolidado.",
       ref: "Hanks, Bucknam, Lajoie y Wallace (1984); Miller, Oviatt y McGeehin (2013)"
     },
@@ -15,7 +15,7 @@
       id: "bonneville-h84",
       nombre: "Lago Bonneville, tal como se publicó (Hanks et al., 1984)",
       kappa: { modo: "rango", min: 0.55, max: 1.65 },
-      texto: "κ = 1.1 m²/ka, del mejor ajuste κt = 16 m² de los escarpes de la línea Bonneville con la ecuación 21 de Hanks et al. (1984) y una edad de 14–15 ka en años radiocarbono, con una incertidumbre de no más de ±50 % (aquí, intervalo de 95 % de 0.55 a 1.65). Ojo: viene de una fórmula distinta de la que usa esta herramienta y de una edad sin calibrar; con esta herramienta da edades unas 1.4 veces más viejas que la opción anterior.",
+      texto: "κ = 1.1 m²/ka, del mejor ajuste κt = 16 m² de los escarpes de la línea Bonneville con la ecuación 21 de Hanks et al. (1984) y una edad de 14–15 ka en años radiocarbono, con una incertidumbre de no más de ±50 % (aquí, intervalo de 95 % de 0.55 a 1.65). Ojo: viene de una fórmula distinta de la que usa esta herramienta y de una edad sin calibrar; con esta herramienta las edades son unas 1.16 veces las de la opción anterior para el mismo κt.",
       clima: "Árido a semiárido (Gran Cuenca), aluvión poco consolidado.",
       ref: "Hanks, Bucknam, Lajoie y Wallace (1984)"
     },
@@ -47,14 +47,14 @@
       id: "ninguno",
       nombre: "No hay un κ para mi zona: dejar solo κt",
       kappa: null,
-      texto: "Sin una difusividad κ de un lugar parecido no hay edad en años. κt sirve igual para ordenar escarpes de la misma zona y el mismo material: el de mayor κt es el más viejo.",
-      clima: "Clima húmedo, como la Amazonía o el piedemonte andino: los valores publicados que reúne esta herramienta son de zonas áridas o mediterráneas y darían edades demasiado viejas.",
+      texto: "Sin una difusividad κ de un lugar parecido no hay edad en años. κt sirve igual para ordenar escarpes de la misma zona y el mismo material: si comparten κ y cumplen el modelo, el mayor κt indica más tiempo de degradación.",
+      clima: "Clima húmedo, como la Amazonía o el piedemonte andino: los valores publicados que reúne esta herramienta son de zonas áridas o mediterráneas. No se conoce el sentido del sesgo sin calibración local.",
       ref: ""
     },
     {
       id: "propio",
       nombre: "Mi propio valor o rango",
-      kappa: { modo: "rango", min: 1, max: 5 },
+      kappa: null,
       texto: "Usa un κ calibrado en tu zona: un escarpe o borde de terraza de edad conocida, con el mismo clima y el mismo material.",
       clima: "",
       ref: ""

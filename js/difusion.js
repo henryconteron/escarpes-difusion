@@ -125,10 +125,15 @@
     if (!(exceso > 0)) return Infinity;
     if (!isFinite(c)) return a * a / (Math.PI * exceso * exceso);
     if (exceso >= c - b) return 0;
-    var lo = -8, hi = 8;
+    if (a === 0) return 0;
+    // erf(u) ≤ 2u/√π. La solución vertical es una cota superior que
+    // se escala con a², incluso con pendientes casi iguales.
+    var maxKt = (a / exceso) * (a / exceso) / Math.PI;
+    if (!isFinite(maxKt) || maxKt === 0) return maxKt;
+    var hi = Math.log10(maxKt), lo = hi - 16;
     for (var it = 0; it < 200; it++) {
       var mid = (lo + hi) / 2, kt = Math.pow(10, mid);
-      var e = pendienteCentro(a, b, c, kt) - b;
+      var e = (c - b) * erf((a / (c - b)) / (2 * Math.sqrt(kt)));
       if (e > exceso) lo = mid; else hi = mid;
     }
     return Math.pow(10, (lo + hi) / 2);

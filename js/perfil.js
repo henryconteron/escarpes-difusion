@@ -19,7 +19,9 @@
     if (sep === "auto") {
       if (linea.indexOf("\t") >= 0) sep = "\t";
       else if (linea.indexOf(";") >= 0) sep = ";";
-      else if (linea.indexOf(",") >= 0) sep = ",";
+      else if (linea.indexOf(",") >= 0 && !(/^\S+\s+\S+/.test(linea) && linea.split(/\s+/).every(function (t) {
+        return !/,$/.test(t) && isFinite(N.numero(t));
+      }))) sep = ",";
       else sep = " ";
     }
     var partes = sep === " " ? linea.trim().split(/\s+/) : linea.split(sep).map(function (p) { return p.trim(); });
@@ -28,8 +30,7 @@
   function numero(t, sep) {
     if (t === undefined || t === "") return NaN;
     if (sep !== "," && /^-?\d+,\d+$/.test(t)) t = t.replace(",", "."); // coma decimal
-    var v = Number(t);
-    return v;
+    return N.numero(t);
   }
 
   function esNombre(t) {
@@ -47,19 +48,25 @@
   // Devuelve {perfiles: [{id, x, z, nota}], avisos: []}
   function leer(texto) {
     var avisos = [];
-    var lineas = String(texto || "").replace(/\r/g, "").split("\n").map(function (l) { return l.replace(/#.*$/, "").trim(); }).filter(function (l) { return l.length; });
+    var numeros = [];
+    var lineas = String(texto || "").replace(/^\uFEFF/, "").split(/\r\n?|\n/).map(function (l) {
+      return l.replace(/#.*$/, "").replace(/^ +| +$/g, "");
+    }).filter(function (l, i) { if (!l.trim()) return false; numeros.push(i + 1); return true; });
     if (!lineas.length) return { perfiles: [], avisos: ["No hay datos."] };
+    // Las gráficas y el ajuste requieren el perfil completo, nunca una muestra truncada.
+    if (lineas.length > 100001) return { perfiles: [], avisos: ["Hay más de 100 000 filas. Recorta el archivo al tramo del escarpe."] };
     var sep = separar(lineas[0], "auto").sep;
     // Las celdas vacías del final (separador sobrante, columnas en blanco de Excel) no cuentan.
     var celdas = lineas.map(function (l) {
       var p = separar(l, sep).partes;
+      p = p.map(function (s) { return /^"[^"]*"$/.test(s) ? s.slice(1, -1) : s; });
       while (p.length > 1 && p[p.length - 1] === "") p.pop();
       return p;
     });
     // Es cabecera si tiene texto, salvo que ese texto sea solo el nombre del perfil («P1, 0, 102.3»).
     var texto0 = [];
     celdas[0].forEach(function (c, k) { if (isNaN(numero(c, sep))) texto0.push(k); });
-    var hayCab = texto0.length > 0 && !(texto0.length === 1 && texto0[0] === 0 && celdas[0].length >= 3 && celdas[0][0] !== "" && !esNombre(celdas[0][0]));
+    var hayCab = texto0.length > 0 && !(texto0.length === 1 && texto0[0] === 0 && celdas[0].length >= 3 && celdas[0][0] !== "");
     var cab = hayCab ? celdas[0] : null, inicio = hayCab ? 1 : 0;
     var col = { perfil: -1, dist: -1, elev: -1, lon: -1, lat: -1, x: -1, y: -1 };
     if (cab) {
@@ -69,6 +76,23 @@
       });
     }
     var cuerpo = celdas.slice(inicio);
+    var reconocida = cab && cab.some(esNombre);
+    if (cab && !reconocida) {
+      if (cab.every(function (t) { return !isFinite(numero(t, sep)); })) {
+        return { perfiles: [], avisos: ["Cabecera desconocida. Usa distancia y elevación en metros, o x, y, z o longitud, latitud, elevación."] };
+      }
+      avisos.push("Se omitió la línea " + numeros[0] + " por falta de números.");
+    }
+    if (reconocida) {
+      if (col.elev < 0 || !(col.dist >= 0 || (col.lon >= 0 && col.lat >= 0) || col.x >= 0)) {
+        return { perfiles: [], avisos: ["Falta distancia o elevación en metros, o un par completo de coordenadas. Comprueba las unidades de la cabecera."] };
+      }
+      if (col.dist < 0 && col.x >= 0 && col.y < 0 && col.lon < 0) {
+        col.dist = col.x;
+        avisos.push("Se usa x como distancia en metros.");
+      }
+      if (col.dist < 0 && ((col.lon >= 0) !== (col.lat >= 0))) return { perfiles: [], avisos: ["Se necesitan longitud y latitud juntas."] };
+    }
     if (col.elev < 0) {
       // sin cabecera reconocible: deducir por el número de columnas
       var idTexto = cuerpo.length > 0 && cuerpo.filter(function (f) { return f.length >= 3 && f[0] !== "" && isNaN(numero(f[0], sep)); }).length > cuerpo.length / 2;
@@ -76,6 +100,7 @@
         .filter(function (f) { return (idTexto ? f.slice(1) : f).every(function (v) { return isFinite(v); }); });
       if (!numericas.length) return { perfiles: [], avisos: ["No encontré filas numéricas."] };
       var nc = largoComun(numericas);
+      if (cuerpo.some(function (f) { return f.length > nc; })) avisos.push("Se usan las primeras " + nc + " columnas. Hay filas más largas. Comprueba el separador.");
       numericas = numericas.filter(function (f) { return f.length >= nc; });
       if (nc === 2) { col.dist = 0; col.elev = 1; }
       else if (nc === 3) {
@@ -87,18 +112,32 @@
         if (pareceGeo(numericas, 1, 2)) { col.lon = 1; col.lat = 2; } else { col.x = 1; col.y = 2; }
         col.elev = 3;
       } else return { perfiles: [], avisos: ["Hacen falta al menos dos columnas: distancia y elevación."] };
+      if (nc >= 3) avisos.push("Sin cabecera se interpretó " + (col.perfil >= 0 ? "identificador, " : "") +
+        (col.dist >= 0 ? "distancia y elevación en metros." : col.lon >= 0 ? "longitud, latitud y elevación." : "x, y, z en metros.") + " Añade una cabecera si no corresponde.");
+    }
+    if (!cab && sep === "," && lineas.some(function (l) { return /^[+-]?\d{1,3}\.\d{3},\d+$/.test(l); })) {
+      return { perfiles: [], avisos: ["Una cifra con miles y coma decimal se confunde con dos columnas. Usa una cabecera o separa distancia y elevación con punto y coma."] };
     }
     // Solo tienen que ser números las columnas que se usan; el nombre del perfil puede ser texto.
     var usadas = [col.elev].concat(col.dist >= 0 ? [col.dist] : col.lon >= 0 ? [col.lon, col.lat] : col.x >= 0 ? [col.x, col.y] : []).filter(function (k) { return k >= 0; });
-    var grupos = Object.create(null), orden = [], omitidas = [];
+    var grupos = Object.create(null), orden = [], omitidas = [], miles = false, extras = false;
     cuerpo.forEach(function (c, i) {
       var f = c.map(function (t) { return numero(t, sep); });
+      if (reconocida && c.length > cab.length) { omitidas.push(i); return; }
+      if (reconocida && sep === "," && f.some(function (v, k) { return isFinite(v) && k !== col.perfil && !usadas.includes(k); })) extras = true;
+      if (col.dist < 0 && col.lon >= 0 && (Math.abs(f[col.lon]) > 180 || Math.abs(f[col.lat]) > 90)) {
+        if (!omitidas.length) avisos.push("Coordenadas fuera de rango. Usa longitud de −180 a 180 y latitud de −90 a 90 grados.");
+        omitidas.push(i); return;
+      }
       if (!usadas.every(function (k) { return isFinite(f[k]); }) || (col.perfil >= 0 && !c[col.perfil])) { omitidas.push(i); return; }
-      var id = col.perfil < 0 ? "1" : (isFinite(f[col.perfil]) ? String(f[col.perfil]) : c[col.perfil]);
+      if (usadas.some(function (k) { return N.pareceMiles(c[k]); })) miles = true;
+      var id = col.perfil < 0 ? "1" : c[col.perfil];
       if (!grupos[id]) { grupos[id] = []; orden.push(id); }
       grupos[id].push(f);
     });
-    omitidas.slice(0, 5).forEach(function (i) { avisos.push("Se omitió la línea " + (i + inicio + 1) + ": «" + lineas[i + inicio].slice(0, 40) + "»."); });
+    omitidas.slice(0, 5).forEach(function (i) { avisos.push("Se omitió la línea " + numeros[i + inicio] + " por sus columnas o valores: «" + lineas[i + inicio].slice(0, 40) + "»."); });
+    if (miles) avisos.push("Se interpretan tres cifras tras el separador como decimales (1.200 = 1,2). Escribe los miles sin separador.");
+    if (extras) avisos.push("Hay números en columnas que no se usan. La coma separa columnas. Si es decimal, usa punto y coma entre campos.");
     if (omitidas.length > 5) avisos.push("Se omitieron " + omitidas.length + " líneas en total por falta de números.");
     if (!orden.length) return { perfiles: [], avisos: avisos.concat(["No encontré filas numéricas."]) };
     var perfiles = orden.map(function (id) {
@@ -192,10 +231,14 @@
   function leerMediciones(texto) {
     var datos = [], malas = [];
     String(texto || "").split(/\r?\n/).forEach(function (l, i) {
-      l = l.replace(/#.*/, "").trim();
-      if (!l) return;
-      var p = (N.columnas(l) || []).map(N.numero);
-      if (p.length < 2 || p.length > 3 || !p.every(isFinite)) { malas.push(i + 1); return; }
+      l = l.replace(/#.*/, "");
+      if (!l.trim()) return;
+      // No desplazar una celda vacía ni partir una cifra con miles.
+      if (/^ *\t/.test(l) || /^[+-]?\d{1,3}(?:\.\d{3})+,\d+(?:e[+-]?\d+)?$/i.test(l.trim())) { malas.push(i + 1); return; }
+      var partes = l.trim().split(/\s+/);
+      var p = (partes.length > 1 && partes.every(function (t) { return !/,$/.test(t) && isFinite(N.numero(t)); })
+        && !/[\t;]/.test(l) ? partes : (N.columnas(l) || [])).map(N.numero);
+      if (p.length < 2 || p.length > 3 || !p.every(isFinite) || !p[0] || !(p[1] > 0 && p[1] < 90)) { malas.push(i + 1); return; }
       datos.push({ dosA: Math.abs(p[0]), th: p[1], b: p.length > 2 ? p[2] : 0 });
     });
     return { datos: datos, malas: malas };

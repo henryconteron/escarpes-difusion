@@ -7,7 +7,7 @@
   <title>Edad de escarpes por difusión</title>
   <link rel="stylesheet" href="vendor/katex/katex.min.css">
   <link rel="preload" href="vendor/letras/fredoka.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="css/estilo.css?v=05c5db3f">
+  <link rel="stylesheet" href="css/estilo.css?v=99e7da87">
 </head>
 <body data-vista="inicio">
   <header class="cabecera">
@@ -25,11 +25,16 @@
           <button id="x-modelo" type="button">Perfil observado y modelado (CSV)</button>
           <button id="x-enlace" type="button">Copiar enlace con los datos</button>
           <button id="x-borrar" type="button" class="peligro">Borrar datos</button>
-          <p class="menu-nota">Tus datos se guardan en este navegador.</p>
+          <p class="menu-nota">Tus datos se guardan en este navegador. El enlace incluye perfiles, medidas, sitio, autor y notas. Quien lo reciba podrá leerlos.</p>
         </div>
       </details>
     </div>
   </header>
+  <div id="sesion-enlace" class="contenedor oculto" role="status">
+    Vista del enlace. Tus cambios aquí no sustituyen los datos guardados.
+    <button type="button" class="boton suave mini" id="guardar-enlace">Guardar estos datos</button>
+    <button type="button" class="boton suave mini" id="volver-local">Volver a mis datos</button>
+  </div>
 
   <nav class="pestanas" role="tablist" aria-label="Secciones completas">
     <div class="contenedor">
@@ -218,7 +223,7 @@
               <label class="campo">Curvas de κt
                 <input type="text" id="s-curvas" value="2, 5, 10, 20, 50, 100"></label>
             </div>
-            <label class="check"><input type="checkbox" id="s-hanks"> Mostrar las curvas de Hanks et al. (1984, fig. 11) para la línea Bonneville</label>
+            <label class="check"><input type="checkbox" id="s-hanks"> Mostrar las curvas de Hanks et al. (1984, fig. 13) para la línea Bonneville</label>
             <div class="acciones"><button class="boton" id="s-calcular" type="button">Calcular</button></div>
           </div>
         </div>
@@ -289,6 +294,7 @@
               <label class="campo ancho">Otras edades a dibujar
                 <span class="con-unidad" data-u="ka"><input type="text" id="f-edades" value="0.5, 2, 5, 10, 20"></span></label>
             </div>
+            <p id="f-aviso" class="nota" role="status"></p>
             <label class="check"><input type="checkbox" id="f-nl"> Comparar con difusión no lineal (Andrews y Bucknam, 1987)</label>
             <p class="nota">El modelo directo dibuja cómo se suaviza un escarpe con el tiempo. Sirve para ver qué κt corresponde a una forma y para diseñar un levantamiento: cuánto perfil medir a cada lado y qué espaciado usar.</p>
           </div>
@@ -312,17 +318,17 @@
 
   <script src="vendor/katex/katex.min.js"></script>
   <script src="vendor/katex/auto-render.min.js"></script>
-  <script src="vendor/nucleo/nucleo.js?v=05c5db3f"></script>
-  <script src="js/difusion.js?v=05c5db3f"></script>
-  <script src="js/ajuste.js?v=05c5db3f"></script>
-  <script src="js/perfil.js?v=05c5db3f"></script>
-  <script src="js/kappa.js?v=05c5db3f"></script>
-  <script src="js/ejemplos.js?v=05c5db3f"></script>
-  <script src="js/graficos.js?v=05c5db3f"></script>
-  <script src="js/metodologia.js?v=05c5db3f"></script>
-  <script src="js/paisaje.js?v=05c5db3f"></script>
-  <script src="js/app.js?v=05c5db3f"></script>
-  <script src="js/informe.js?v=05c5db3f"></script>
-  <script src="js/fichas.js?v=05c5db3f"></script>
+  <script src="vendor/nucleo/nucleo.js?v=99e7da87"></script>
+  <script src="js/difusion.js?v=99e7da87"></script>
+  <script src="js/ajuste.js?v=99e7da87"></script>
+  <script src="js/perfil.js?v=99e7da87"></script>
+  <script src="js/kappa.js?v=99e7da87"></script>
+  <script src="js/ejemplos.js?v=99e7da87"></script>
+  <script src="js/graficos.js?v=99e7da87"></script>
+  <script src="js/metodologia.js?v=99e7da87"></script>
+  <script src="js/paisaje.js?v=99e7da87"></script>
+  <script src="js/app.js?v=99e7da87"></script>
+  <script src="js/informe.js?v=99e7da87"></script>
+  <script src="js/fichas.js?v=99e7da87"></script>
 </body>
 </html>

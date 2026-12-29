@@ -44,7 +44,7 @@
     if (m === borrador) { E.poner("s-texto", ($("s-texto").value.trim() ? $("s-texto").value.replace(/\s+$/, "") + "\n" : "") + t); borrador = null; elegida = medidas().length - 1; }
     else { l[m.i] = t; E.poner("s-texto", l.join("\n")); }
   }
-  function ktDe(m) { return m && m.dosA > 0 && m.th > 0 ? D.ktDesdePendiente(m.dosA / 2, tan(m.bg || 0), E.mediciones().c, tan(m.th)) : NaN; }
+  function ktDe(m) { var c = E.mediciones().c; return m && m.dosA > 0 && m.th > 0 && !isNaN(c) ? D.ktDesdePendiente(m.dosA / 2, tan(m.bg || 0), c, tan(m.th)) : NaN; }
 
   // ---------------------------------------------------------------- qué clima
   var CLIMAS = [["bonneville-exacta", "Seco, como Utah"], ["avouac93", "Seco, rango amplio"], ["hotan", "Desierto, como Xinjiang"], ["california", "Costa mediterránea, como California"], ["ninguno", "Húmedo, como la Amazonía"], ["propio", "Tengo un κ de mi zona"]];
@@ -56,7 +56,8 @@
       nombre: "El perfil", da: "Te da el salto y cuánto se suavizó", panel: "ajuste", sigue: "Siguiente: el clima", va: "clima",
       estado: function () {
         var U = E.ultimo(), L = $("p-texto").value.trim();
-        return { hay: !!U, parcial: !!L, texto: U ? "Salto de " + sig(I.salto(U, 0)) + " m, κt " + sig(E.resultado("perfil").kt.mediana) + " m²" : E.ajustando() >= 0 ? "Ajustando…" : "Falta algo para ajustarlo" };
+        var r = U && E.resultado("perfil");
+        return { hay: !!U, parcial: !!L, texto: U ? "Salto de " + sig(I.salto(U, 0)) + " m, " + (r.eventos ? "κt último " + sig(r.eventos[1].kt.mediana) : "κt " + sig(r.kt.mediana)) + " m²" : E.ajustando() >= 0 ? "Ajustando…" : "Falta algo para ajustarlo" };
       },
       datos: function () {
         var t = $("p-texto").value, L = E.perfiles(), dem = $("d-origen").value === "dem", hay = L.perfiles.length > 0 && t.trim();
@@ -82,10 +83,12 @@
         if (!t) return { tit: "El salto y el suavizado", vacio: "Sin perfil", nota: "Si no tienes el perfil, con el salto y la pendiente más fuerte también se puede." };
         if (!U) return { tit: "Tu perfil", vacio: "No se pudo ajustar", aviso: E.fallo() || E.perfiles().avisos.slice(-1)[0] || "" };
         var R = E.resultado("perfil"), av = E.avisos(), k = R.kt, ev = R.eventos;
+        var lectura = E.perfiles().avisos;
+        if (lectura.length) av.unshift(esc(lectura[0]));
         return { tit: U.perfiles.length > 1 ? "Perfil " + esc(U.perfiles[visto].id) + " y κt de los " + U.perfiles.length : "Tu escarpe",
           filas: [["Salto", sig(I.salto(U, visto)), "m"]].concat(ev ? [["κt último", sig(ev[1].kt.mediana), "m²"], ["κt primero", sig(ev[0].kt.mediana), "m²"]] : [["κt", sig(k.mediana), "m²"]]),
           nota: (ev ? "κt mide cuánto se suavizó lo de cada sismo." : "κt mide cuánto se suavizó: entre " + sig(k.p2) + " y " + sig(k.p97) + " m² con 95 %.") + (R.sesgo ? " Ya sin los " + sig(R.sesgo) + " m² que agrega el DEM." : ""),
-          avisoHtml: ev ? "La parte del salto de cada sismo la pones tú: si está mal, las edades también." : av.length ? av[0] + (av.length > 1 ? " <button type='button' data-detalle>Ver " + plural(av.length - 1, "aviso más", "avisos más") + "</button>" : "") : "" };
+          avisoHtml: av.length ? av[0] + (av.length > 1 ? " <button type='button' data-detalle>Ver " + plural(av.length - 1, "aviso más", "avisos más") + "</button>" : "") : "" };
       }
     },
     pendiente: {
@@ -103,6 +106,7 @@
       },
       resultado: function () {
         var m = actual(), kt = ktDe(m), M = E.mediciones();
+        if (isNaN(M.c)) return { tit: "Ángulo inicial", vacio: "Revisa la cara", aviso: "En Más detalle elige un ángulo entre 15° y 89° o una cara vertical." };
         if (!m.dosA || !m.th) return { tit: "Se suavizó", vacio: m.dosA ? "Falta la pendiente" : m.th ? "Falta el salto" : "Mueve los controles", nota: "El ángulo se mide con clinómetro o brújula en el tramo más empinado de la cara." };
         if (isNaN(kt) || kt === Infinity) return { tit: "Se suavizó", vacio: "No se distingue", aviso: "La cara no está más empinada que el terreno de los lados." };
         if (kt === 0) return { tit: "Se suavizó", vacio: "Casi nada", aviso: "Está tan empinado como el día que nació (" + (isFinite(M.c) ? f1(E.grados(M.c), 0) + "°" : "vertical") + ", supuesto). Es muy joven o tiene cara libre: este método no da su edad." };
@@ -114,9 +118,9 @@
       nombre: "El clima", da: "Te da qué tan rápido se suaviza", panel: "clima", sigue: "Siguiente: la edad", va: "edad",
       estado: function () { var p = E.preset(), k = E.kappa(); return { hay: !!p, texto: !p ? "" : k ? "κ de " + I.kappaTexto(k) + " m²/ka" : p.id === "ninguno" ? "Sin κ para tu zona" : "Revisa el valor" }; },
       datos: function () {
-        var p = E.preset(), id = p && p.id, l = CLIMAS.slice(); if (id === "bonneville-h84") l.splice(1, 0, ["bonneville-h84", "Utah, valor publicado"]);
+        var p = E.preset(), id = p && p.id, l = CLIMAS.slice(), normal = $("k-modo").value === "normal"; if (id === "bonneville-h84") l.splice(1, 0, ["bonneville-h84", "Utah, valor publicado"]);
         return "<h2 tabindex='-1'>¿Cómo es el clima donde está el escarpe?</h2><div class='f-opciones' role='group' aria-label='Clima'>" + l.map(function (z) { return chip("data-clima", z[0], z[1], z[0] === id); }).join("") + "</div>" +
-          (id === "propio" ? "<div class='f-dos'><label class='f-campo'>κ mínimo<span class='f-num'><input data-k='k-1' inputmode='decimal' autocomplete='off' size='4' value='" + esc($("k-1").value) + "'></span></label><label class='f-campo'>κ máximo<span class='f-num'><input data-k='k-2' inputmode='decimal' autocomplete='off' size='4' value='" + esc($("k-2").value) + "'><span class='f-u'>m²/ka</span></span></label></div>" : "");
+          (id === "propio" ? "<div class='f-dos'><label class='f-campo'>" + (normal ? "κ media" : "κ mínimo") + "<span class='f-num'><input data-k='k-1' inputmode='decimal' autocomplete='off' size='4' value='" + esc($("k-1").value) + "'></span></label><label class='f-campo'>" + (normal ? "Desviación" : "κ máximo") + "<span class='f-num'><input data-k='k-2' inputmode='decimal' autocomplete='off' size='4' value='" + esc($("k-2").value) + "'><span class='f-u'>m²/ka</span></span></label></div>" : "");
       },
       escena: function () { var p = E.preset(), k = kappaCentral(); return { a: 1.5, b: 0.04, c: T33, kt: p && p.id === "ninguno" ? 30 : Math.min(60, 5 * k), original: true, sinEtiqueta: true }; },
       resultado: function () {
@@ -234,9 +238,10 @@
       poner(k, x); return armar();
     }
     if ("pixel" in t.dataset || t.dataset.k) {
-      var n = E.leer(t.value); if (!(n > 0)) { E.aviso("Debe ser un número mayor que cero."); return armar(); }
+      var n = E.leer(t.value), sd = t.dataset.k === "k-2" && $("k-modo").value === "normal";
+      if (!isFinite(n) || !(sd ? n >= 0 : n > 0)) { E.aviso(sd ? "La desviación debe ser cero o positiva." : "Debe ser un número mayor que cero."); return armar(); }
       E.poner(t.dataset.k || "d-pixel", n);
-      if (t.dataset.k) { E.poner("k-modo", "rango"); E.revisarEdades(); } else { E.visibles(); E.alDia(); }
+      if (t.dataset.k) { E.revisarEdades(); } else { E.visibles(); E.revisarEdades(); E.alDia(); }
       E.guardar(); pintar();
     }
   });
@@ -249,7 +254,13 @@
     else if (d.ver) { visto = +d.ver; armar(); }
     else if (d.origen) { E.poner("d-origen", d.origen); E.visibles(); E.revisarEdades(); E.guardar(); armar(); E.alDia(); }
     else if (d.medida) { borrador = null; elegida = +d.medida; armar(); }
-    else if ("otra" in d) { borrador = { dosA: null, th: null, bg: null }; armar(); }
+    else if ("otra" in d) {
+      if (E.ejemploMediciones()) {
+        if (!window.confirm("¿Quitar las medidas de ejemplo para empezar con las tuyas?")) return E.aviso("Se conservan las medidas de ejemplo.");
+        E.poner("s-texto", ""); E.guardar();
+      }
+      borrador = { dosA: null, th: null, bg: null }; armar();
+    }
     else if ("quita" in d) { var l = lineas(); l.splice(actual().i, 1); E.poner("s-texto", l.join("\n")); borrador = null; elegida = 0; E.revisarEdades(); E.guardar(); armar(); }
     else if (d.clima) { E.ponerPreset(d.clima); armar(); }
     else if (d.fuente) { E.poner("t-fuente", d.fuente); E.guardar(); armar(); }
@@ -281,7 +292,11 @@
     return s.replace(/ role='img' aria-label='[^']*'/, " preserveAspectRatio='xMidYMid slice' aria-hidden='true'").replace("</svg>", mas + "</svg>");
   }
   function inicio() {
-    $("fichas").innerHTML = ORDEN.map(function (k) { var x = F[k], e = x.estado(); return "<button type='button' class='ficha" + (e.hay ? " lista" : e.parcial ? " parcial" : "") + "' data-ficha='" + k + "' style='--tono:" + I.COLOR[k] + "'><span class='ficha-nombre'>" + x.nombre + "</span><span class='ficha-da'>" + (e.hay || e.parcial ? esc(e.texto) : x.da) + "</span>" + arte(k) + "</button>"; }).join("");
+    $("fichas").innerHTML = ORDEN.map(function (k) {
+      var x = F[k], e = x.estado(), fuente = k === "edad" ? E.fuente() : k;
+      var ejemplo = fuente === "perfil" ? E.ejemploPerfil() : fuente === "pendiente" && E.ejemploMediciones();
+      return "<button type='button' class='ficha" + (e.hay ? " lista" : e.parcial ? " parcial" : "") + "' data-ficha='" + k + "' style='--tono:" + I.COLOR[k] + "'><span class='ficha-nombre'>" + x.nombre + "</span><span class='ficha-da'>" + (ejemplo ? "Ejemplo · " : "") + (e.hay || e.parcial ? esc(e.texto) : x.da) + "</span>" + arte(k) + "</button>";
+    }).join("");
     var n = ["e-lugar", "e-autor", "e-fecha", "e-notas"].filter(function (id) { return $(id).value.trim(); }).length; $("e-mas").querySelector("summary").textContent = "Más datos" + (n ? " (" + n + ")" : "");
     var c = DATOS.filter(function (k) { return F[k].estado().hay; }).length, b = $("ini-informe"), con = I.hayDatos();
     b.classList.toggle("con", con);

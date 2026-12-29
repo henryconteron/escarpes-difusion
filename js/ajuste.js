@@ -160,10 +160,10 @@
     var x0c = isFinite(semilla.ssr) ? semilla.x0 : ini.x0;
     var pasoX = (xmax - xmin) / 30;
     // 2) evaluación con arranque en caliente
-    function evaluar(kt, x0prev, sem) {
+    function evaluar(kt, x0prev, sem, iter) {
       var v = Math.max(2 * pasoX, Math.min(L / 4, 1.5 * Math.sqrt(kt) + 1));
       var lo = Math.max(xmin, x0prev - v), hi = Math.min(xmax, x0prev + v);
-      var g = aurea(function (xx) { return fx0(kt, xx, sem).ssr; }, lo, hi, 17);
+      var g = aurea(function (xx) { return fx0(kt, xx, sem).ssr; }, lo, hi, iter || 17);
       return fx0(kt, g.x, sem);
     }
     function barrer(ktLista, idxIni, x0ini, semIni) {
@@ -201,6 +201,39 @@
     var best = evaluar(Math.pow(10, fino.x), curva[im].x0, sem);
     if (!(best.ssr <= curva[im].ssr)) best = curva[im].res;
     best = ajusteFijo(x, z, best.kt, best.x0, c, { a0: best.a, b0: best.b, completo: true, quiebre: opc.quiebre });
+    // Un mínimo muy estrecho puede quedar entre nodos, incluso fuera
+    // del intervalo interpolado. Muestrearlo con la escala del residuo.
+    var gl = Math.max(1, n - NPAR - (opc.quiebre ? 1 : 0));
+    var varianza = best.ssr / gl / esc;
+    if (varianza > 0 && isFinite(varianza) && curva.filter(function (p) {
+      return p.ssr - best.ssr <= 3.84 * varianza;
+    }).length < 5) {
+      var centro = best, radio = hi - lo, probe;
+      function preciso(lk) { return evaluar(Math.pow(10, lk), centro.x0, centro, 32); }
+      var opt = aurea(function (lk) { return preciso(lk).ssr; }, lo, hi, 30);
+      var nuevo = preciso(opt.x);
+      if (nuevo.ssr < best.ssr) best = ajusteFijo(x, z, nuevo.kt, nuevo.x0, c, { a0: nuevo.a, b0: nuevo.b, completo: true, quiebre: opc.quiebre });
+      var lc = Math.log10(best.kt);
+      varianza = best.ssr / gl / esc;
+      for (j = 0; j < 32 && radio > 1e-12; j++) {
+        probe = preciso(lc + (lc - lo > hi - lc ? -radio : radio) / 2);
+        if (probe.ssr - best.ssr <= 12 * varianza) break;
+        radio /= 2;
+      }
+      if (radio > 0 && varianza > 0) {
+        var izq = Math.max(Math.log10(malla[0]), lc - radio);
+        var der = Math.min(Math.log10(malla[malla.length - 1]), lc + radio);
+        curva = curva.filter(function (p) { var lk = Math.log10(p.kt); return lk < izq || lk > der; });
+        curva.push(punto(best.kt, best));
+        for (j = 1; j <= 32; j++) {
+          [izq, der].forEach(function (extremo) {
+            var lk = lc + (extremo - lc) * j / 32;
+            if (Math.abs(lk - lc) > 1e-14) curva.push(punto(Math.pow(10, lk), preciso(lk)));
+          });
+        }
+        curva.sort(function (p, q) { return p.kt - q.kt; });
+      }
+    }
     curva.forEach(function (p) { delete p.res; });
     return { curva: curva, mejor: best, x0Inicial: ini.x0 };
   }
@@ -257,7 +290,7 @@
       for (var j = 0; j < c.kts.length; j++) if (c.dchi[j] < 40) { lo = Math.min(lo, c.kts[j]); hi = Math.max(hi, c.kts[j]); }
     });
     if (!isFinite(lo)) { lo = incs[0].kts[0]; hi = incs[0].kts[incs[0].kts.length - 1]; }
-    if (hi <= lo * 1.0001) { lo /= 1.5; hi *= 1.5; }
+    if (hi <= lo) { lo /= 1.5; hi *= 1.5; }
     n = n || 400;
     var g = [], l0 = Math.log10(lo), l1 = Math.log10(hi);
     for (var j = 0; j < n; j++) g.push(Math.pow(10, l0 + (l1 - l0) * j / (n - 1)));
@@ -356,11 +389,16 @@
   // opc: {angulos: [grados | Infinity], longCorr}
   function ajustarPerfil(x, z, opc) {
     opc = opc || {};
+    var pendiente = (z[z.length - 1] - z[0]) / (x[x.length - 1] - x[0]);
+    if (z.every(function (v, i) {
+      return Math.abs(v - z[0] - pendiente * (x[i] - x[0])) <= 16 * Number.EPSILON * Math.max(1, Math.abs(z[0]), Math.abs(v));
+    })) throw new Error("Perfil plano o recto, sin salto distinguible. No se puede estimar κt.");
     var angulos = opc.angulos && opc.angulos.length ? opc.angulos : [Infinity];
     var nEf = nEfectivo(x, opc.longCorr);
     var porAngulo = angulos.map(function (ang) {
       var c = isFinite(ang) ? Math.tan(ang * Math.PI / 180) : Infinity;
       var aj = curvaKt(x, z, { c: c, malla: opc.malla, escala: nEf / x.length, quiebre: opc.quiebre });
+      if (!(aj.mejor.ssr > 0 && isFinite(aj.mejor.ssr))) throw new Error("No se pudo estimar el error del ajuste. Revisa el perfil y el ángulo inicial.");
       aj.npar = NPAR + (opc.quiebre ? 1 : 0);
       var inc = incertidumbre(aj, x.length, nEf);
       return { angulo: ang, c: c, ajuste: aj, inc: inc };
@@ -379,6 +417,7 @@
     for (var k = 0; k < nAng; k++) {
       var dchis = resultados.map(function (r) { return enMalla(r.porAngulo[k].inc, malla); });
       var cj = conjunto(dchis);
+      if (!isFinite(cj.chi2Min)) throw new Error("No hay un intervalo de κt válido para todos los perfiles.");
       porAng.push({ angulo: resultados[0].porAngulo[k].angulo, dchi: cj.dchi, chi2Min: cj.chi2Min, intervalo68: intervalo(malla, cj.dchi, 1), intervalo95: intervalo(malla, cj.dchi, 3.84) });
       posts.push(posterior(cj.dchi));
     }
@@ -389,6 +428,7 @@
   // Percentiles de una distribución en malla log-espaciada uniforme.
   function percentilesMalla(kts, pesos) {
     var acc = 0, cdf = pesos.map(function (w) { acc += w; return acc; });
+    if (!isFinite(acc) || Math.abs(acc - 1) > 1e-6) throw new Error("La distribución de κt no se pudo normalizar.");
     var paso = kts.length > 1 ? (Math.log10(kts[kts.length - 1]) - Math.log10(kts[0])) / (kts.length - 1) : 0;
     function q(p) {
       for (var j = 0; j < cdf.length; j++) if (cdf[j] >= p) {
@@ -438,7 +478,9 @@
     // marginales
     var m1 = new Array(f1.length).fill(0), m2 = new Array(f2.length).fill(0), tot = 0;
     for (i = 0; i < f1.length; i++) for (j = 0; j < f2.length; j++) {
-      var d = (F.t[i][j] - ssrMin) / sigma2 * esc, w = isFinite(d) ? Math.exp(-d / 2) : 0;
+      // La tabla se evaluó con x0 fijo. Restar su mínimo equivale a
+      // cancelar un factor común antes de que todos los pesos caigan a 0.
+      var d = (F.t[i][j] - F.best.s) / sigma2 * esc, w = isFinite(d) ? Math.exp(-d / 2) : 0;
       m1[i] += w; m2[j] += w; tot += w;
     }
     m1 = m1.map(function (v) { return v / tot; }); m2 = m2.map(function (v) { return v / tot; });

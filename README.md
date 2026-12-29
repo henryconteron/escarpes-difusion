@@ -19,7 +19,7 @@ Si no hay un κ publicado para un lugar como el tuyo, por ejemplo en clima húme
 - Escarpes compuestos de dos eventos, con la parte del desplazamiento de cada uno fijada por el usuario.
 - Corrección del suavizado de un DEM (Δ²/24 o Δ²/8).
 - Edad por Monte Carlo con κ como rango (lognormal) o media ± desviación; valores de referencia de Hanks et al. (1984), Avouac (1993) y Avouac y Peltzer (1993).
-- Método de pendiente y desplazamiento (Bucknam y Anderson, 1979; Hanks et al., 1984), con las curvas de la figura 11 de Hanks et al.
+- Método de pendiente y desplazamiento (Bucknam y Anderson, 1979; Hanks et al., 1984), con las curvas de la figura 13 de Hanks et al.
 - Modelo directo para ver cómo se degrada un escarpe, con comparación con difusión no lineal (Andrews y Bucknam, 1987).
 - Lee CSV, TSV, punto y coma o espacios; distancia y elevación, x-y-z o longitud-latitud-elevación (se proyectan). Exporta la figura en PNG o SVG, los resultados y el perfil modelado en CSV, y un enlace con los datos.
 
@@ -27,12 +27,12 @@ La sección **Cómo se calcula** tiene las ecuaciones, los supuestos, la verific
 
 ## Un punto importante sobre κ
 
-La ecuación 21 de Hanks et al. (1984), con la que calibraron κ = 1.1 m²/ka en la línea de costa Bonneville, pone el semiancho de la cara en a/α; la solución exacta lo pone en a/(α − β). Las dos tienen la misma forma, así que el κt = 16 m² de Hanks equivale a 23.0 m² con la fórmula exacta. Con la edad calibrada de la línea Bonneville (~18 ka) eso da κ ≈ 1.3 m²/ka, que es el valor por defecto. Es una conversión hecha aquí, no un valor publicado, y la página lo dice.
+La ecuación 21 de Hanks et al. (1984), con la que calibraron κ = 1.1 m²/ka en la línea de costa Bonneville, pone el semiancho de la cara en a/α. La solución exacta lo pone en a/(α − β). Para la misma pendiente central, con α = 0.6 y β = 0.1, el κt = 16 m² de Hanks equivale a 23.04 m² con esta fórmula. Suponiendo 18 ka se obtiene κ = 1.28 m²/ka. Es una conversión de la herramienta. El intervalo 0.64–1.92 se trata como el 95 % de una lognormal con mediana 1.109 m²/ka. Solo se calcula una edad cuando eliges κ.
 
 ## Verificación
 
 ```
-node tests/pruebas.js            # 312 pruebas, ~45 s
+node tests/pruebas.js            # 325 pruebas, duración según el equipo
 node tests/pruebas.js --rapido   # sin la prueba de cobertura
 ```
 
