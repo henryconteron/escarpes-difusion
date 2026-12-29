@@ -2,7 +2,7 @@
 
 Lo más reciente va primero. En negrita, lo que puede cambiar un resultado anterior.
 
-## Sin publicar
+## 2026-12-29
 
 - La página abre sin conexión después de la primera visita y se puede instalar en el celular o en el computador.
 - **Un perfil plano o recto ya no da una edad.** Se avisa de que no hay un escarpe que ajustar.
