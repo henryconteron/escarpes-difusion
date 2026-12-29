@@ -18,7 +18,7 @@ Si no hay un κ publicado para un lugar como el tuyo, por ejemplo en clima húme
 - Incertidumbre de κt por verosimilitud perfilada, con corrección por puntos correlacionados (longitud de correlación), incertidumbre del ángulo inicial y ajuste conjunto de varios perfiles con un κt común (y aviso si no son coherentes).
 - Escarpes compuestos de dos eventos, con la parte del desplazamiento de cada uno fijada por el usuario.
 - Corrección del suavizado de un DEM (Δ²/24 o Δ²/8).
-- Edad por Monte Carlo con κ como rango (lognormal) o media ± desviación; valores de referencia de Hanks et al. (1984), Avouac (1993) y Avouac y Peltzer (1993).
+- Edad por Monte Carlo con κ como rango (lognormal) o media ± desviación; valores de referencia de Hanks et al. (1984), Avouac (1993), Avouac y Peltzer (1993), Nivière y Marquis (2000) y Camelbeeck et al. (2001), con aviso cuando el salto pasa de los que calibran el valor.
 - Método de pendiente y desplazamiento (Bucknam y Anderson, 1979; Hanks et al., 1984), con las curvas de la figura 13 de Hanks et al.
 - Modelo directo para ver cómo se degrada un escarpe, con comparación con difusión no lineal (Andrews y Bucknam, 1987).
 - Lee CSV, TSV, punto y coma o espacios; distancia y elevación, x-y-z o longitud-latitud-elevación (se proyectan). Exporta la figura en PNG o SVG, los resultados y el perfil modelado en CSV, y un enlace con los datos.
@@ -32,13 +32,13 @@ La ecuación 21 de Hanks et al. (1984), con la que calibraron κ = 1.1 m²/ka en
 ## Verificación
 
 ```
-node tests/pruebas.js            # 325 pruebas, duración según el equipo
+node tests/pruebas.js            # 330 pruebas, duración según el equipo
 node tests/pruebas.js --rapido   # sin la prueba de cobertura
 ```
 
 Incluye: erf contra Python; la solución analítica contra un integrador numérico independiente; la equivalencia con la ecuación 21 de Hanks; recuperación de parámetros en perfiles sintéticos (uno y dos eventos, varios perfiles, quiebre de pendiente, DEM); cobertura de los intervalos de confianza con ruido blanco y correlacionado; conversiones de los valores publicados; lectura de archivos. Necesita Node 18 o más nuevo.
 
-No se pudo validar con perfiles reales medidos de escarpes de edad conocida: ver la sección 12 de «Cómo se calcula».
+Con dos perfiles publicados de la línea de costa Bonneville (Hylland, 2007), el método de la pendiente da κ de 4.96 y 5.05 m²/ka contra los 4.5 ± 0.3 del informe. El ajuste del perfil completo no se pudo validar con perfiles reales de edad conocida: ver la sección 12 de «Cómo se calcula».
 
 ## Archivos
 
@@ -68,7 +68,7 @@ Código bajo licencia [MIT](LICENSE). KaTeX bajo su propia licencia MIT (`vendor
 
 ## Límites
 
-Difusión lineal en un perfil 2D perpendicular al escarpe, material homogéneo, sin erosión ni depósito en la base y κ constante. La edad absoluta depende por completo de κ, que cambia con el clima, el material y la altura del escarpe; casi todas las calibraciones son de zonas áridas. En climas húmedos conviene usar κt como medida relativa o calibrar κ con un escarpe o una terraza datada de la misma zona.
+Difusión lineal en un perfil 2D perpendicular al escarpe, material homogéneo, sin erosión ni depósito en la base y κ constante. La edad absoluta depende por completo de κ, que cambia con el clima, el material y la altura del escarpe; casi todas las calibraciones son de zonas áridas y unas pocas, templadas. En clima tropical húmedo conviene usar κt como medida relativa o calibrar κ con un escarpe o una terraza datada de la misma zona.
 
 ## Ver también
 

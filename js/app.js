@@ -396,6 +396,17 @@
     if ($("s-texto").value.trim() && !ejemploMediciones() && ejemploPerfil()) return f.includes("pendiente") ? "pendiente" : "";
     return f[0] || "";
   }
+  /* Salto vertical (2a, en m) del escarpe que da la edad: el del ajuste o la mediana de las medidas. */
+  function saltoDe(q) {
+    if (q === "pendiente") {
+      var l = medicionesActuales().filas.filter(function (z) { return isFinite(z.kt); }).map(function (z) { return Math.abs(z.d.dosA); }).sort(function (x, y) { return x - y; });
+      return l.length ? (l[Math.floor((l.length - 1) / 2)] + l[Math.ceil((l.length - 1) / 2)]) / 2 : NaN;
+    }
+    return vigente() ? Math.max.apply(null, ultimo.perfiles.map(function (_, i) { return Informe.salto(ultimo, i); })) : NaN;
+  }
+  function avisoSalto() {
+    var q = fuente(); return q && kappaActual() ? KAPPA.avisoSalto(KAPPA.find(function (k) { return k.id === $("k-preset").value; }), saltoDe(q)) : "";
+  }
   /* Todo lo que se sabe de κt y de la edad con una fuente:
      { kt: {mediana, p2, p16, p84, p97} o solo {mediana}, E (edades en ka) o null, eventos: [viejo, joven] o null } */
   function resultado(q) {
@@ -461,7 +472,7 @@
     else cif.push(cifra("Edad", sig(E.mediana) + " ka", "68 %: " + sig(E.p16) + "–" + sig(E.p84) + ". 95 %: " + sig(E.p2) + "–" + sig(E.p97) + " ka", true));
     $("t-cifras").innerHTML = cif.join("");
     histograma($("g-edad"), R.eventos ? R.eventos[1].E : E);
-    $("r-nota-edad").textContent = "Edad = (κt" + (R.sesgo ? " − " + sig(R.sesgo) + " m² del DEM" : "") + ") / κ, combinando " + (R.fuente === "pendiente" ? "κt = " + sig(R.kt.mediana) + " m² de la pendiente, sin su error de medida," : "la distribución de κt del ajuste" + (!R.eventos && ultimo.opc.angulos.length > 1 ? " (mezcla de los tres ángulos iniciales)" : "")) + " con " + textoKappa(R.kappa) + ". 30 000 combinaciones al azar (Monte Carlo); la franja, si hay dispersión, marca el intervalo de 68 %." + (R.eventos ? " Con dos eventos, el histograma muestra el evento reciente y los intervalos de ambos usan solo el ángulo central." : "");
+    $("r-nota-edad").textContent = "Edad = (κt" + (R.sesgo ? " − " + sig(R.sesgo) + " m² del DEM" : "") + ") / κ, combinando " + (R.fuente === "pendiente" ? "κt = " + sig(R.kt.mediana) + " m² de la pendiente, sin su error de medida," : "la distribución de κt del ajuste" + (!R.eventos && ultimo.opc.angulos.length > 1 ? " (mezcla de los tres ángulos iniciales)" : "")) + " con " + textoKappa(R.kappa) + ". 30 000 combinaciones al azar (Monte Carlo); la franja, si hay dispersión, marca el intervalo de 68 %." + (R.eventos ? " Con dos eventos, el histograma muestra el evento reciente y los intervalos de ambos usan solo el ángulo central." : "") + (avisoSalto() ? " " + avisoSalto() : "");
   }
   $("t-fuente").addEventListener("change", function () { mostrarEdad(); guardar(); });
   function cifra(t, v, s, dest) { return "<div class='cifra" + (dest ? " destacada" : "") + "'><span>" + esc(t) + "</span><b>" + esc(v) + "</b>" + (s ? "<small>" + esc(s) + "</small>" : "") + "</div>"; }
@@ -604,6 +615,7 @@
       guardar(); return;
     }
     if (leidas.malas.length) avisos.push("Usa un salto distinto de cero y una pendiente mayor que 0° y menor que 90°.");
+    if (datos.some(function (d) { return Math.abs(d.b) >= Math.tan(d.th * Math.PI / 180); })) avisos.push("Hay filas con la pendiente lejana igual o mayor que la máxima, y no dan κt. La lejana va como tangente: 10° se escribe 0.176.");
     var miles = avisoMiles("s-texto") || avisoMiles("s-curvas");
     if (miles) avisos.push(miles);
     var bCurva = num("s-b") || 0;
@@ -775,7 +787,7 @@
     $: $, num: num, leer: N.numero, sig: sig, f1: f1, esc: esc, grados: grados, vista: vista, abrirPanel: abrirPanel, aviso: avisoEstado, visibles: visibles, guardar: guardar,
     poner: function (id, v) { var el = $(id); if (id === "p-texto" || id === "s-texto") cambiarTexto(id, v); else if (el.type === "checkbox") el.checked = !!v; else el.value = v; },
     perfiles: perfilesActuales, ultimo: function () { return vigente() ? ultimo : null; }, alDia: alDia, ajustando: function () { return enCurso ? Math.round(progreso * 100) : -1; }, fallo: function () { return falloAjuste; },
-    mediciones: medicionesActuales, resultado: resultado, fuentes: fuentes, fuente: fuente, kappa: kappaActual, preset: function () { return KAPPA.filter(function (k) { return k.id === $("k-preset").value; })[0] || null; },
+    mediciones: medicionesActuales, resultado: resultado, fuentes: fuentes, fuente: fuente, kappa: kappaActual, avisoSalto: avisoSalto, preset: function () { return KAPPA.filter(function (k) { return k.id === $("k-preset").value; })[0] || null; },
     ponerPreset: function (id) { $("k-preset").value = id; aplicarPreset(false); actualizarEdades(); guardar(); }, textoKappa: textoKappa, revisarEdades: actualizarEdades,
     avisos: function () { return vigente() ? avisos(resultado("perfil").cero, sesgoActual()) : []; }, parModelo: parModelo, dibujarPerfil: graficoPerfil, histograma: histograma, sesgo: sesgoActual,
     ejemploPerfil: ejemploPerfil, ejemploMediciones: ejemploMediciones, abrirEjemplo: function () {

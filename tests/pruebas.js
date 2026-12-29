@@ -330,5 +330,16 @@ seccion("Regresiones de lectura, ajuste e intervalos");
   });
 })();
 
+seccion("Línea de costa Bonneville en Honeyville (Hylland, 2007, tablas 1 y 4)");
+(function () {
+  // Salto (m), pendiente máxima y lejana (°). Publicado: κ = 4.5 ± 0.3 m²/ka con 16.8 ka y cara inicial de 35°.
+  var k = [[17.0, 32, 13], [15.8, 30, 10.5]].map(function (q) { return D.ktDesdePendiente(q[0] / 2, tan(q[2]), tan(35), tan(q[1])) / 16.8; });
+  cerca(k[0], 4.96, 0.01, "HVL-6"); cerca(k[1], 5.05, 0.01, "HVL-7");
+  ok(k.every(function (v) { return Math.abs(v / 4.5 - 1) < 0.13; }), "κ a menos de 13 % de lo publicado");
+  var b = K.find(function (q) { return q.id === "bonneville-exacta"; });
+  ok(/17 m/.test(K.avisoSalto(b, 17)) && !K.avisoSalto(b, 12) && !K.avisoSalto(K.find(function (q) { return q.id === "hotan"; }), 40) && !K.avisoSalto(null, 40), "aviso de salto fuera de la calibración");
+  ok(new Set(K.map(function (q) { return q.id; })).size === K.length && K.every(function (q) { return !q.kappa || q.kappa.modo === "normal" || q.kappa.max > q.kappa.min; }), "valores de κ con forma válida");
+})();
+
 console.log("\n" + (total - fallas) + " de " + total + " pruebas OK" + (fallas ? ", " + fallas + " fallaron" : ""));
 process.exit(fallas ? 1 : 0);

@@ -47,8 +47,8 @@
   function ktDe(m) { var c = E.mediciones().c; return m && m.dosA > 0 && m.th > 0 && !isNaN(c) ? D.ktDesdePendiente(m.dosA / 2, tan(m.bg || 0), c, tan(m.th)) : NaN; }
 
   // ---------------------------------------------------------------- qué clima
-  var CLIMAS = [["bonneville-exacta", "Seco, como Utah"], ["avouac93", "Seco, rango amplio"], ["hotan", "Desierto, como Xinjiang"], ["california", "Costa mediterránea, como California"], ["ninguno", "Húmedo, como la Amazonía"], ["propio", "Tengo un κ de mi zona"]];
-  var FUENTE = { "bonneville-exacta": "Hanks y otros (1984), ajustado a esta fórmula", "bonneville-h84": "Hanks y otros (1984)", avouac93: "Avouac (1993)", hotan: "Avouac y Peltzer (1993)", california: "Hanks y otros (1984)" };
+  var CLIMAS = [["bonneville-exacta", "Seco, como Utah"], ["avouac93", "Seco, rango amplio"], ["hotan", "Desierto, como Xinjiang"], ["california", "Costa mediterránea, como California"], ["rin-alto", "Templado con vegetación, como el Alto Rin"], ["rin-bajo", "Templado húmedo, como el Bajo Rin"], ["ninguno", "Tropical húmedo, como la Amazonía"], ["propio", "Tengo un κ de mi zona"]];
+  var FUENTE = { "bonneville-exacta": "Hanks y otros (1984), ajustado a esta fórmula", "bonneville-h84": "Hanks y otros (1984)", avouac93: "Avouac (1993)", hotan: "Avouac y Peltzer (1993)", california: "Hanks y otros (1984)", "rin-alto": "Nivière y Marquis (2000)", "rin-bajo": "Camelbeeck y otros (2001)" };
   function kappaCentral() { var k = E.kappa(); return !k ? 1.3 : k.modo === "normal" ? k.media : Math.sqrt(k.min * k.max); }
 
   var F = {
@@ -126,7 +126,7 @@
       resultado: function () {
         var p = E.preset(), k = E.kappa();
         if (!p) return { tit: "El terreno se suaviza", vacio: "Elige el más parecido", nota: "En un lugar húmedo la tierra baja más rápido que en un desierto. Por eso la misma forma puede tener edades distintas." };
-        if (p.id === "ninguno") return { tit: "El terreno se suaviza", vacio: "Sin valor publicado aquí", nota: "Suele ser más rápido que en un lugar seco. Los valores que reúne esta herramienta son de zonas secas y darían edades demasiado viejas. κt te sirve para comparar escarpes de tu zona: el mayor es el más viejo." };
+        if (p.id === "ninguno") return { tit: "El terreno se suaviza", vacio: "Sin valor publicado aquí", nota: "Suele ser más rápido que en un lugar seco. Los valores que reúne esta herramienta son de zonas secas o templadas y podrían dar edades demasiado viejas. κt te sirve para comparar escarpes de tu zona: el mayor es el más viejo." };
         if (!k) return { tit: "κ", vacio: "Revisa los valores", nota: "Deben ser números mayores que cero, en m² por cada mil años." };
         return { tit: "El terreno se suaviza a", valor: I.kappaTexto(k), u: "m²/ka", nota: "" + (p.id === "propio" ? "Lo mejor es calibrarlo con una terraza o un escarpe datado del mismo lugar." : p.clima + " Fuente: " + FUENTE[p.id] + "."), aviso: p.id === "propio" ? "" : "Es el dato que más pesa en la edad. Úsalo solo si tu zona se parece." };
       }
@@ -152,7 +152,7 @@
         if (!R) return { tit: "Se formó hace", vacio: E.ajustando() >= 0 ? "Ajustando el perfil… " + E.ajustando() + " %" : "Falta la forma", nota: "Pon un perfil, o el salto y la pendiente." };
         if (!R.E) return { tit: "Se formó hace", vacio: !p ? "Falta el clima" : "Sin edad en años", nota: !p ? "Elige el lugar más parecido al tuyo." : p.id === "ninguno" ? "κt = " + sig(R.kt.mediana) + " m² sirve para saber qué escarpe de tu zona es más viejo. Para tener años hace falta un κ medido allí." : "Revisa los valores de κ." };
         var e = R.eventos ? R.eventos[1].E : R.E;
-        return { tit: R.eventos ? "El último sismo fue hace" : "Se formó hace", valor: I.rango(e), u: "años", nota: "Con 68 % de probabilidad. Con 95 %, de " + I.anios(e.p2) + " a " + I.anios(e.p97) + "." + (R.eventos ? " El primero, de " + I.rango(R.eventos[0].E) + " años." : ""), aviso: R.fuente === "pendiente" ? "No incluye el error de tus medidas. Con el perfil completo es más firme." : "" };
+        return { tit: R.eventos ? "El último sismo fue hace" : "Se formó hace", valor: I.rango(e), u: "años", nota: "Con 68 % de probabilidad. Con 95 %, de " + I.anios(e.p2) + " a " + I.anios(e.p97) + "." + (R.eventos ? " El primero, de " + I.rango(R.eventos[0].E) + " años." : ""), aviso: E.avisoSalto() ? "Tu escarpe es más alto que los que calibran este κ: la edad puede salir varias veces mayor que la real. Mira el detalle." : R.fuente === "pendiente" ? "No incluye el error de tus medidas. Con el perfil completo es más firme." : "" };
       }
     },
     tiempo: {

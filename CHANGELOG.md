@@ -7,6 +7,9 @@ Lo más reciente va primero. En negrita, lo que puede cambiar un resultado anter
 - **Un perfil plano o recto ya no da una edad.** Se avisa de que no hay un escarpe que ajustar.
 - **Con dos eventos se ajusta un solo perfil**, y el CSV y el error del ajuste salen de ese modelo, no del de un evento.
 - **Un κ propio empieza vacío y el ejemplo ya no elige κ por ti.**
+- **Aviso cuando tu escarpe es más alto que los que calibran el κ de Bonneville (saltos de 1 a 12 m).** En la misma línea de costa, saltos de 16 a 29 m dieron κ de 4.5 a 12.9 m²/ka (Hylland, 2007): sin el aviso, la edad podía salir varias veces mayor que la real.
+- Dos κ de clima templado: Alto Rin (Nivière y Marquis, 2000) y Bajo Rin (Camelbeeck et al., 2001).
+- Comparación con la calibración publicada de Honeyville, Utah, en Cómo se calcula.
 - Los intervalos muy estrechos se calculan con más detalle.
 - Corregida la explicación de la línea de costa Bonneville. Con el κ original de Hanks et al. (1984) las edades son 1.16 veces las del κ convertido, y no 1.4. Los 18 ka se presentan como supuesto. Las curvas son las de su figura 13.
 - En clima húmedo ya no se afirma que los κ publicados den edades demasiado viejas. Sin calibración local no se sabe hacia dónde se desvían.

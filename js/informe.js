@@ -30,12 +30,15 @@
     ba: "Bucknam, R. C. y Anderson, R. E. (1979). Estimation of fault-scarp ages from a scarp-height–slope-angle relationship. Geology, 7(1), 11. doi:10.1130/0091-7613(1979)7<11:EOFAFA>2.0.CO;2",
     ha: "Hanks, T. C. y Andrews, D. J. (1989). Effect of far-field slope on morphologic dating of scarplike landforms. Journal of Geophysical Research, 94(B1), 565–573. doi:10.1029/JB094iB01p00565",
     h84: "Hanks, T. C., Bucknam, R. C., Lajoie, K. R. y Wallace, R. E. (1984). Modification of wave-cut and faulting-controlled landforms. Journal of Geophysical Research, 89(B7), 5771–5790. doi:10.1029/JB089iB07p05771",
+    ca: "Camelbeeck, T., Martin, H., Vanneste, K., Verbeeck, K. y Meghraoui, M. (2001). Morphometric analysis of active normal faulting in slow-deformation areas: examples in the Lower Rhine Embayment. Netherlands Journal of Geosciences, 80(3-4), 95–107. doi:10.1017/S0016774600023763",
+    hy: "Hylland, M. D. (2007). Surficial-geologic reconnaissance and scarp profiling on the Collinston and Clarkston Mountain segments of the Wasatch fault zone, Box Elder County, Utah. Utah Geological Survey Special Study 121, 18 p.",
+    ni: "Nivière, B. y Marquis, G. (2000). Evolution of terrace risers along the upper Rhine graben inferred from morphologic dating methods: evidence of climatic and tectonic forcing. Geophysical Journal International, 141(3), 577. doi:10.1046/j.1365-246x.2000.00123.x",
     mi: "Miller, D. M., Oviatt, C. G. y McGeehin, J. P. (2013). Stratigraphy and chronology of Provo shoreline deposits and lake-level implications, Late Pleistocene Lake Bonneville, eastern Great Basin, USA. Boreas. doi:10.1111/j.1502-3885.2012.00297.x",
     pe: "Pelletier, J. D. y otros (2006). Evolution of the Bonneville shoreline scarp in west-central Utah: comparison of scarp-analysis methods and implications for the diffusion model of hillslope evolution. Geomorphology, 74(1–4), 257–270. doi:10.1016/j.geomorph.2005.08.008",
     wa: "Wallace, R. E. (1977). Profiles and ages of young fault scarps, north-central Nevada. Geological Society of America Bulletin, 88, 1267–1281."
   };
-  var LUGAR_TXT = { "bonneville-exacta": "un lugar seco, como el lago Bonneville en Utah, convertido a la fórmula de esta herramienta", "bonneville-h84": "un lugar seco, como el lago Bonneville en Utah, tal como se publicó", avouac93: "escarpes pequeños en zonas áridas", hotan: "un desierto, como Hotan-Qira en Xinjiang", california: "la costa mediterránea de California" };
-  var REF_KAPPA = { "bonneville-exacta": ["h84", "mi"], "bonneville-h84": ["h84"], avouac93: ["av"], hotan: ["ap"], california: ["h84"] };
+  var LUGAR_TXT = { "bonneville-exacta": "un lugar seco, como el lago Bonneville en Utah, convertido a la fórmula de esta herramienta", "bonneville-h84": "un lugar seco, como el lago Bonneville en Utah, tal como se publicó", avouac93: "escarpes pequeños en zonas áridas", hotan: "un desierto, como Hotan-Qira en Xinjiang", california: "la costa mediterránea de California", "rin-alto": "un lugar templado con vegetación, como el Alto Rin", "rin-bajo": "un lugar templado húmedo, como el Bajo Rin" };
+  var REF_KAPPA = { "bonneville-exacta": ["h84", "mi"], "bonneville-h84": ["h84"], avouac93: ["av"], hotan: ["ap"], california: ["h84"], "rin-alto": ["ni"], "rin-bajo": ["ca"] };
 
   function reunir() {
     var U = E.ultimo(), M = E.mediciones(), k = E.preset(), kap = E.kappa(), refs = {}, sup = [], falta = [], revisar = [], ang = $("m-cara").value === "vertical";
@@ -84,6 +87,7 @@
       else if (!kap) falta.push("Revisar los valores de κ.");
       else if (R.edad) {
         (REF_KAPPA[k.id] || []).forEach(function (q) { refs[q] = 1; });
+        if (E.avisoSalto()) { revisar.push(E.avisoSalto()); refs.hy = 1; }
         sup.push(k.id === "propio" ? "κ vale " + kappaTexto(kap) + " m²/ka, puesto por ti." : "κ " + (kap.modo === "normal" ? "es " : "va de ") + kappaTexto(kap) + " m²/ka, el valor de " + LUGAR_TXT[k.id] + ", y no ha cambiado desde que se formó el escarpe.");
       }
       if (!U && !v("p-texto")) falta.push("Un perfil completo. Da una edad más firme que solo la pendiente.");
@@ -142,7 +146,7 @@
     return true;
   }
   function letra(caja, w) { return 13 * w / Math.max(280, Math.min(860, PAPEL || caja.clientWidth - 40 || 700)) * 1.1; }
-  function LUGAR(k) { return !k ? "seco" : { hotan: "desierto", california: "costa", ninguno: "humedo" }[k.id] || "seco"; }
+  function LUGAR(k) { return !k ? "seco" : { hotan: "desierto", california: "costa", "rin-alto": "costa", "rin-bajo": "costa", ninguno: "humedo" }[k.id] || "seco"; }
 
   function comoTexto() {
     var R = reunir(), q = R.edad, l = [titulo()].concat(cabecera().map(function (z) { return z[0] + ": " + z[1]; })), ej = ejemplo(R);
