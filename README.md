@@ -1,5 +1,7 @@
 # Edad de escarpes por difusión
 
+Español · [English](README.en.md)
+
 Herramienta web para estimar la edad morfológica de un escarpe de falla o de terraza a partir de su perfil topográfico. Pegas el perfil (o varios perfiles del mismo escarpe), la página ajusta el modelo de difusión lineal y da el coeficiente de degradación κt con su incertidumbre, y lo convierte en edad con una difusividad κ publicada o propia.
 
 Página: https://henryconteron.github.io/escarpes-difusion/
@@ -75,6 +77,14 @@ Difusión lineal en un perfil 2D perpendicular al escarpe, material homogéneo, 
 - [Calculadora paleosísmica](https://henryconteron.github.io/calculadora-paleosismica/)
 - [Escenario sísmico](https://henryconteron.github.io/escenario-sismico/)
 
+## Sin conexión
+
+Abre [la página](https://henryconteron.github.io/escarpes-difusion/) una vez con internet. Después abre también sin conexión, y el navegador ofrece instalarla («Agregar a pantalla de inicio» en el celular). Todos los cálculos se hacen en el equipo.
+
+`sw.js` guarda la copia. La lista de archivos y la versión las escribe `node tests/version.cjs --poner`: córrelo después de cambiar cualquier archivo de la página. `node tests/sinconexion.cjs` comprueba que la copia está completa, que no mezcla versiones y que no toca las de otras páginas del mismo dominio.
+
 ## Citar y cambios
 
 Los datos para citar están en [CITATION.cff](CITATION.cff) (GitHub los muestra en «Cite this repository») y los cambios, en [CHANGELOG.md](CHANGELOG.md). Cada cambio corre las pruebas de cálculo y `node tests/pagina.mjs`, que abre la página en Chrome y recorre todas las secciones, las fichas y el informe (necesita Node 22, sin instalar nada más). `node tests/version.cjs` comprueba que la página pide sus archivos con la huella de su contenido; después de cambiar un `.js` o el `.css` se actualiza con `node tests/version.cjs --poner`.
+
+Para avisar de un error o proponer un cambio, mira [CONTRIBUTING.md](CONTRIBUTING.md).

@@ -473,6 +473,32 @@
     $("t-cifras").innerHTML = cif.join("");
     histograma($("g-edad"), R.eventos ? R.eventos[1].E : E);
     $("r-nota-edad").textContent = "Edad = (κt" + (R.sesgo ? " − " + sig(R.sesgo) + " m² del DEM" : "") + ") / κ, combinando " + (R.fuente === "pendiente" ? "κt = " + sig(R.kt.mediana) + " m² de la pendiente, sin su error de medida," : "la distribución de κt del ajuste" + (!R.eventos && ultimo.opc.angulos.length > 1 ? " (mezcla de los tres ángulos iniciales)" : "")) + " con " + textoKappa(R.kappa) + ". 30 000 combinaciones al azar (Monte Carlo); la franja, si hay dispersión, marca el intervalo de 68 %." + (R.eventos ? " Con dos eventos, el histograma muestra el evento reciente y los intervalos de ambos usan solo el ángulo central." : "") + (avisoSalto() ? " " + avisoSalto() : "");
+    pintarEnlaces(R);
+  }
+  /* Enlaces a la calculadora paleosísmica, con su formato: #d= y un JSON en base64 para direcciones.
+     Un salto lleva a «Un desplazamiento» (magnitud); dos eventos llevan sus edades, en años AP, a «Los sismos».
+     No se envía el salto dividido por la edad: con un solo sismo eso no es una tasa de deslizamiento. */
+  var CALCULADORA = "https://henryconteron.github.io/calculadora-paleosismica/";
+  function enlaceCalculadora(d, panel) {
+    var b = btoa(unescape(encodeURIComponent(JSON.stringify({ v: 1, d: d, p: panel }))));
+    return CALCULADORA + "#d=" + b.replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  }
+  function paraCalculadora(R) {
+    var l = [], total = saltoDe(R.fuente), antes = new Date().getFullYear() - 1950;
+    if (R.eventos) {
+      if (total > 0) l.push([enlaceCalculadora({ "k-d": +(total * ultimo.opc.fraccion).toPrecision(3) + "" }, "campo"), "Magnitud del último sismo por su salto"]);
+      if (R.eventos.every(function (e) { return e.E; })) {
+        // Del más reciente al más antiguo, como rangos de 95 %.
+        var edades = R.eventos.slice().reverse().map(function (e) { return Math.max(0, Math.round(e.E.p2 * 1000 - antes)) + "-" + Math.round(e.E.p97 * 1000 - antes); });
+        l.push([enlaceCalculadora({ "e-edades": edades.join("\n"), "e-orden": "lista" }, "recurrencia"), "Intervalo entre los dos sismos"]);
+      }
+    } else if (total > 0) l.push([enlaceCalculadora({ "k-d": +total.toPrecision(3) + "" }, "campo"), "Magnitud de un sismo con este salto"]);
+    return l;
+  }
+  function pintarEnlaces(R) {
+    var l = R ? paraCalculadora(R) : [];
+    $("t-llevar").innerHTML = l.length ? "<div class='acciones'>" + l.map(function (q) { return "<a class='boton suave' target='_blank' rel='noopener' href='" + esc(q[0]) + "'>" + esc(q[1]) + "</a>"; }).join("") +
+      "</div><p class='nota'>Abre la calculadora paleosísmica con la separación vertical" + (R.eventos ? " o con las edades" : "") + ". Vale si el escarpe es de falla y ese salto es de un solo sismo. Allí eliges el tipo de falla.</p>" : "";
   }
   $("t-fuente").addEventListener("change", function () { mostrarEdad(); guardar(); });
   function cifra(t, v, s, dest) { return "<div class='cifra" + (dest ? " destacada" : "") + "'><span>" + esc(t) + "</span><b>" + esc(v) + "</b>" + (s ? "<small>" + esc(s) + "</small>" : "") + "</div>"; }

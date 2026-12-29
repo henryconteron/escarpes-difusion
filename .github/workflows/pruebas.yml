@@ -23,5 +23,6 @@ jobs:
           node tests/nucleo.cjs
           node tests/pruebas.js
           node tests/version.cjs
+          node tests/sinconexion.cjs
       - name: Página completa en Chrome
         run: node tests/pagina.mjs

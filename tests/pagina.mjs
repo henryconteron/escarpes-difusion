@@ -127,6 +127,8 @@ async function revisar(nombre, ancho, alto, movil) {
     espero(/2.99/.test(res()) && /12/.test(res()), 'perfil: ' + res()); espero(!v.querySelector('.f-ej'), 'un perfil propio marcado como ejemplo');
     await abre('edad'); espero(v.querySelectorAll('[data-fuente]').length === 2 && X.fuente() === 'perfil', 'dos orígenes de κt');
     await clic('.f-mas [data-detalle]', v); espero(vista() === 'detalle' && location.hash === '#edad' && /ka/.test(id('t-cifras').textContent), 'más detalle de la edad');
+    const lleva = [...document.querySelectorAll('#t-llevar a')], dato = lleva.length && JSON.parse(atob(lleva[0].href.split('#d=')[1].replace(/-/g, '+').replace(/_/g, '/')));
+    espero(lleva.length === 1 && Math.abs(dato.d['k-d'] - 3) < 0.05 && dato.p === 'campo', 'enlace a la calculadora: ' + JSON.stringify(dato));
     await clic('#edad [data-menos]'); espero(location.hash === '#ficha-edad', 'menos detalle vuelve a su ficha');
     history.back(); await e(250); espero(location.hash === '#edad' && vista() === 'detalle', 'atrás vuelve al detalle: ' + location.hash); history.back(); await e(250); espero(location.hash === '#ficha-edad' && vista() === 'ficha', 'atrás vuelve a la ficha: ' + location.hash);
     // El tiempo no entra al informe y comparte los datos con su sección.
