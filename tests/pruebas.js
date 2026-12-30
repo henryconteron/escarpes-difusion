@@ -344,6 +344,12 @@ seccion("Línea de costa Bonneville en Honeyville (Hylland, 2007, tablas 1 y 4)"
   ok(k.every(function (v) { return Math.abs(v / 4.5 - 1) < 0.13; }), "κ a menos de 13 % de lo publicado");
   var b = K.find(function (q) { return q.id === "bonneville-exacta"; });
   ok(/17 m/.test(K.avisoSalto(b, 17)) && !K.avisoSalto(b, 12) && !K.avisoSalto(K.find(function (q) { return q.id === "hotan"; }), 40) && !K.avisoSalto(null, 40), "aviso de salto fuera de la calibración");
+  // κ húmedo: el rango es el de 95 % de una lognormal con la media y la dispersión de los 36 valores de Richardson et al. (2019).
+  var hu = require(path.join(__dirname, "kappa_humedo.json")).sitios, ln = hu.map(function (s) { return Math.log(s.kappa_cm2_anio / 10); }), mu = ln.reduce(function (x, y) { return x + y; }, 0) / ln.length;
+  var de = Math.sqrt(ln.reduce(function (x, y) { return x + (y - mu) * (y - mu); }, 0) / (ln.length - 1)), kh = K.find(function (q) { return q.id === "humedo"; });
+  ok(hu.length === 36 && hu.every(function (s) { return s.aridez >= 0.65; }) && hu.filter(function (s) { return s.tecnica === 1; }).length === 4, "36 sitios húmedos, 4 de escarpes o terrazas");
+  ok(Math.abs(kh.kappa.min - Math.exp(mu - 1.96 * de)) < 0.05 && Math.abs(kh.kappa.max - Math.exp(mu + 1.96 * de)) < 0.6, "rango húmedo: " + Math.exp(mu - 1.96 * de).toFixed(2) + " a " + Math.exp(mu + 1.96 * de).toFixed(1) + " m²/ka");
+  ok(/laderas/.test(K.avisoLaderas(kh)) && !K.avisoLaderas(b) && !K.avisoLaderas(null) && K[0].id !== "humedo", "el κ húmedo siempre lleva aviso y no es el primero de la lista");
   ok(new Set(K.map(function (q) { return q.id; })).size === K.length && K.every(function (q) { return !q.kappa || q.kappa.modo === "normal" || q.kappa.max > q.kappa.min; }), "valores de κ con forma válida");
 })();
 

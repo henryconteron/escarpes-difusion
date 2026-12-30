@@ -1,0 +1,222 @@
+{
+ "fuente": "Richardson, P. W., Perron, J. T. y Schurr, N. D. (2019). Influences of climate and life on hillslope sediment transport. Geology, 47(5), 423–426. Tabla DR1 del material suplementario, https://doi.org/10.1130/2019149",
+ "nota": "Sitios con índice de aridez (precipitación / evapotranspiración potencial) de 0.65 o más: húmedos en la clasificación del PNUMA. kappa en cm²/año, tal como está en la tabla. tecnica: 1 escarpes, 2 curvatura y tasa de erosión, 3 modelo de evolución del relieve, 4 flujo y pendiente, 5 relieve y tasa de erosión.",
+ "sitios": [
+  {
+   "sitio": "Charwell, Nueva Zelanda (Almond et al., 2008)",
+   "kappa_cm2_anio": 50,
+   "aridez": 1.42,
+   "tecnica": 2
+  },
+  {
+   "sitio": "Ahuriri, Nueva Zelanda (Almond et al., 2008)",
+   "kappa_cm2_anio": 70,
+   "aridez": 0.76,
+   "tecnica": 2
+  },
+  {
+   "sitio": "Cono Odem, Golán (Ben-Asher et al., 2017)",
+   "kappa_cm2_anio": 12,
+   "aridez": 0.714,
+   "tecnica": 3
+  },
+  {
+   "sitio": "Chile, 40.58° S, 73.69° O (Callaghan, 2012)",
+   "kappa_cm2_anio": 58,
+   "aridez": 2.23,
+   "tecnica": 5
+  },
+  {
+   "sitio": "Chile, 40.58° S, 73.60° O (Callaghan, 2012)",
+   "kappa_cm2_anio": 61,
+   "aridez": 2.13,
+   "tecnica": 5
+  },
+  {
+   "sitio": "Chile, 37.90° S (Callaghan, 2012)",
+   "kappa_cm2_anio": 40,
+   "aridez": 1.52,
+   "tecnica": 5
+  },
+  {
+   "sitio": "Chile, 36.97° S, a (Callaghan, 2012)",
+   "kappa_cm2_anio": 93,
+   "aridez": 1.13,
+   "tecnica": 5
+  },
+  {
+   "sitio": "Chile, 36.97° S, b (Callaghan, 2012)",
+   "kappa_cm2_anio": 142,
+   "aridez": 1.13,
+   "tecnica": 5
+  },
+  {
+   "sitio": "Chile, 35.84° S (Callaghan, 2012)",
+   "kappa_cm2_anio": 66,
+   "aridez": 0.8,
+   "tecnica": 5
+  },
+  {
+   "sitio": "Chile, 35.86° S (Callaghan, 2012)",
+   "kappa_cm2_anio": 116,
+   "aridez": 0.76,
+   "tecnica": 5
+  },
+  {
+   "sitio": "Acantilados de Santa Cruz, California (Hanks et al., 1984)",
+   "kappa_cm2_anio": 110,
+   "aridez": 0.72,
+   "tecnica": 1
+  },
+  {
+   "sitio": "Nunnock River, Australia (Heimsath et al., 2000)",
+   "kappa_cm2_anio": 40,
+   "aridez": 0.74,
+   "tecnica": 2
+  },
+  {
+   "sitio": "Nunnock River, Australia (Heimsath et al., 2005)",
+   "kappa_cm2_anio": 28,
+   "aridez": 0.74,
+   "tecnica": 4
+  },
+  {
+   "sitio": "Charwell, Nueva Zelanda (Hughes et al., 2009)",
+   "kappa_cm2_anio": 88,
+   "aridez": 1.42,
+   "tecnica": 4
+  },
+  {
+   "sitio": "Feather River, California (Hurst et al., 2012)",
+   "kappa_cm2_anio": 86,
+   "aridez": 1.01,
+   "tecnica": 2
+  },
+  {
+   "sitio": "Feather River, a (Hurst et al., 2013)",
+   "kappa_cm2_anio": 48,
+   "aridez": 1.1,
+   "tecnica": 2
+  },
+  {
+   "sitio": "Feather River, b (Hurst et al., 2013)",
+   "kappa_cm2_anio": 88,
+   "aridez": 1.15,
+   "tecnica": 2
+  },
+  {
+   "sitio": "Emmet, Míchigan (Nash, 1980a)",
+   "kappa_cm2_anio": 120,
+   "aridez": 0.94,
+   "tecnica": 1
+  },
+  {
+   "sitio": "Hebgen Lake, Montana (Nash, 1984)",
+   "kappa_cm2_anio": 20,
+   "aridez": 0.72,
+   "tecnica": 1
+  },
+  {
+   "sitio": "Alto Rin (Nivière y Marquis, 2000)",
+   "kappa_cm2_anio": 14,
+   "aridez": 0.88,
+   "tecnica": 1
+  },
+  {
+   "sitio": "Allegheny, Pensilvania (Perron et al., 2012)",
+   "kappa_cm2_anio": 100,
+   "aridez": 0.98,
+   "tecnica": 2
+  },
+  {
+   "sitio": "Tennessee Valley, California (Reneau, 1988)",
+   "kappa_cm2_anio": 50,
+   "aridez": 0.94,
+   "tecnica": 4
+  },
+  {
+   "sitio": "Point Reyes, California (Reneau, 1988)",
+   "kappa_cm2_anio": 30,
+   "aridez": 0.93,
+   "tecnica": 4
+  },
+  {
+   "sitio": "Clearwater, Washington (Reneau et al., 1989)",
+   "kappa_cm2_anio": 47,
+   "aridez": 4.2,
+   "tecnica": 4
+  },
+  {
+   "sitio": "Bodmin Moor, Inglaterra (Riggins et al., 2011)",
+   "kappa_cm2_anio": 394,
+   "aridez": 1.96,
+   "tecnica": 2
+  },
+  {
+   "sitio": "Sullivan Creek, Oregón (Roering et al., 1999)",
+   "kappa_cm2_anio": 36,
+   "aridez": 2.0,
+   "tecnica": 3
+  },
+  {
+   "sitio": "Charwell, Nueva Zelanda (Roering et al., 2002)",
+   "kappa_cm2_anio": 120,
+   "aridez": 1.42,
+   "tecnica": 2
+  },
+  {
+   "sitio": "Charwell, Nueva Zelanda (Roering et al., 2004)",
+   "kappa_cm2_anio": 160,
+   "aridez": 1.42,
+   "tecnica": 3
+  },
+  {
+   "sitio": "Santa Cruz, California (Rosenbloom y Anderson, 1994)",
+   "kappa_cm2_anio": 100,
+   "aridez": 0.72,
+   "tecnica": 3
+  },
+  {
+   "sitio": "Wind River, Wyoming (Small et al., 1999)",
+   "kappa_cm2_anio": 176,
+   "aridez": 1.0,
+   "tecnica": 2
+  },
+  {
+   "sitio": "Great Smoky Mountains (Richardson et al., 2019)",
+   "kappa_cm2_anio": 19,
+   "aridez": 1.38,
+   "tecnica": 2
+  },
+  {
+   "sitio": "San Gabriel, California (Richardson et al., 2019)",
+   "kappa_cm2_anio": 71,
+   "aridez": 0.66,
+   "tecnica": 2
+  },
+  {
+   "sitio": "Tennessee Valley, California (Richardson et al., 2019)",
+   "kappa_cm2_anio": 174,
+   "aridez": 0.89,
+   "tecnica": 2
+  },
+  {
+   "sitio": "Oregon Coast Range (Richardson et al., 2019)",
+   "kappa_cm2_anio": 167,
+   "aridez": 2.55,
+   "tecnica": 2
+  },
+  {
+   "sitio": "Blue Mountains, Washington (Walther et al., 2009)",
+   "kappa_cm2_anio": 48,
+   "aridez": 0.82,
+   "tecnica": 2
+  },
+  {
+   "sitio": "Shale Hills, Pensilvania (West et al., 2014)",
+   "kappa_cm2_anio": 61,
+   "aridez": 0.95,
+   "tecnica": 4
+  }
+ ]
+}

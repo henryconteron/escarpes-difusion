@@ -12,7 +12,7 @@ La página abre con cinco fichas: el perfil, la pendiente, el clima, la edad y e
 
 «Más detalle» abre la misma sección completa con los mismos datos y «Menos detalle» vuelve a la ficha. Al inicio puedes poner el nombre de la falla y el sitio. El informe se arma con lo que haya: resultados, qué se supuso, qué no cuadra, qué falta y las referencias usadas, en PDF o texto.
 
-Si no hay un κ publicado para un lugar como el tuyo, por ejemplo en clima húmedo, la herramienta no inventa años: deja κt para comparar escarpes de la misma zona.
+Si no hay un κ publicado para un lugar como el tuyo, por ejemplo en el trópico húmedo, la herramienta no inventa años: deja κt para comparar escarpes de la misma zona. Hay un κ de clima húmedo de latitudes medias, muy abierto y con aviso, porque sale casi todo de laderas.
 
 ## Qué hace
 

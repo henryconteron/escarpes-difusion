@@ -60,11 +60,19 @@
       ref: "Camelbeeck et al. (2001)"
     },
     {
+      id: "humedo",
+      nombre: "Clima húmedo, rango muy amplio (Richardson et al., 2019)",
+      kappa: { modo: "rango", min: 1.5, max: 29 }, laderas: true,
+      texto: "Rango de 95 % de los 36 valores de sitios húmedos (precipitación de al menos 0.65 veces la evapotranspiración potencial) que reúnen Richardson et al. (2019, tabla DR1): de 1.2 a 39 m²/ka, mediana 6.8. El rango lo calcula esta herramienta con el logaritmo de esos valores. Solo 4 de los 36 salen de escarpes o terrazas; los otros 32, de laderas, con otros métodos. Ninguno está en el trópico.",
+      clima: "Húmedo, de latitudes medias.",
+      ref: "Richardson, Perron y Schurr (2019)"
+    },
+    {
       id: "ninguno",
       nombre: "No hay un κ para mi zona: dejar solo κt",
       kappa: null,
       texto: "Sin una difusividad κ de un lugar parecido no hay edad en años. κt sirve igual para ordenar escarpes de la misma zona y el mismo material: si comparten κ y cumplen el modelo, el mayor κt indica más tiempo de degradación.",
-      clima: "Clima tropical húmedo, como la Amazonía o el piedemonte andino: los valores publicados que reúne esta herramienta son de zonas áridas, mediterráneas o templadas. No se conoce el sentido del sesgo sin calibración local.",
+      clima: "Clima tropical húmedo, como la Amazonía o el piedemonte andino: los valores publicados que reúne esta herramienta no son del trópico. No se conoce el sentido del sesgo sin calibración local.",
       ref: ""
     },
     {
@@ -81,6 +89,10 @@
   KAPPA.avisoSalto = function (preset, salto) {
     if (!preset || !preset.saltoMax || !(Math.abs(salto) > preset.saltoMax)) return "";
     return "Este κ sale de escarpes con saltos de 1 a " + preset.saltoMax + " m y el tuyo tiene " + (+Math.abs(salto).toPrecision(3)) + " m. En la misma línea de costa, saltos de 16, 23 y 29 m dieron κ de 4.5, 4.7 y 12.9 m²/ka (Hylland, 2007): con el de 1.1 la edad puede salir varias veces mayor que la real.";
+  };
+  /* El κ húmedo sale casi todo de laderas: se avisa siempre que da una edad. */
+  KAPPA.avisoLaderas = function (preset) {
+    return preset && preset.laderas ? "Este κ sale casi todo de laderas, no de escarpes fechados, y ninguno es tropical. La edad que da sirve para un orden de magnitud, no para fechar." : "";
   };
   if (typeof module !== "undefined" && module.exports) module.exports = KAPPA;
   else root.KAPPA = KAPPA;

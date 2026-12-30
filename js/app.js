@@ -407,6 +407,7 @@
   function avisoSalto() {
     var q = fuente(); return q && kappaActual() ? KAPPA.avisoSalto(KAPPA.find(function (k) { return k.id === $("k-preset").value; }), saltoDe(q)) : "";
   }
+  function avisoLaderas() { return kappaActual() ? KAPPA.avisoLaderas(KAPPA.find(function (k) { return k.id === $("k-preset").value; })) : ""; }
   /* Todo lo que se sabe de κt y de la edad con una fuente:
      { kt: {mediana, p2, p16, p84, p97} o solo {mediana}, E (edades en ka) o null, eventos: [viejo, joven] o null } */
   function resultado(q) {
@@ -472,7 +473,7 @@
     else cif.push(cifra("Edad", sig(E.mediana) + " ka", "68 %: " + sig(E.p16) + "–" + sig(E.p84) + ". 95 %: " + sig(E.p2) + "–" + sig(E.p97) + " ka", true));
     $("t-cifras").innerHTML = cif.join("");
     histograma($("g-edad"), R.eventos ? R.eventos[1].E : E);
-    $("r-nota-edad").textContent = "Edad = (κt" + (R.sesgo ? " − " + sig(R.sesgo) + " m² del DEM" : "") + ") / κ, combinando " + (R.fuente === "pendiente" ? "κt = " + sig(R.kt.mediana) + " m² de la pendiente, sin su error de medida," : "la distribución de κt del ajuste" + (!R.eventos && ultimo.opc.angulos.length > 1 ? " (mezcla de los tres ángulos iniciales)" : "")) + " con " + textoKappa(R.kappa) + ". 30 000 combinaciones al azar (Monte Carlo); la franja, si hay dispersión, marca el intervalo de 68 %." + (R.eventos ? " Con dos eventos, el histograma muestra el evento reciente y los intervalos de ambos usan solo el ángulo central." : "") + (avisoSalto() ? " " + avisoSalto() : "");
+    $("r-nota-edad").textContent = "Edad = (κt" + (R.sesgo ? " − " + sig(R.sesgo) + " m² del DEM" : "") + ") / κ, combinando " + (R.fuente === "pendiente" ? "κt = " + sig(R.kt.mediana) + " m² de la pendiente, sin su error de medida," : "la distribución de κt del ajuste" + (!R.eventos && ultimo.opc.angulos.length > 1 ? " (mezcla de los tres ángulos iniciales)" : "")) + " con " + textoKappa(R.kappa) + ". 30 000 combinaciones al azar (Monte Carlo); la franja, si hay dispersión, marca el intervalo de 68 %." + (R.eventos ? " Con dos eventos, el histograma muestra el evento reciente y los intervalos de ambos usan solo el ángulo central." : "") + (avisoLaderas() ? " " + avisoLaderas() : "") + (avisoSalto() ? " " + avisoSalto() : "");
     pintarEnlaces(R);
   }
   /* Enlaces a la calculadora paleosísmica, con su formato: #d= y un JSON en base64 para direcciones.
@@ -809,7 +810,7 @@
     $: $, num: num, leer: N.numero, sig: sig, f1: f1, esc: esc, grados: grados, vista: vista, abrirPanel: abrirPanel, aviso: avisoEstado, visibles: visibles, guardar: guardar,
     poner: function (id, v) { var el = $(id); if (id === "p-texto" || id === "s-texto") cambiarTexto(id, v); else if (el.type === "checkbox") el.checked = !!v; else el.value = v; },
     perfiles: perfilesActuales, ultimo: function () { return vigente() ? ultimo : null; }, alDia: alDia, ajustando: function () { return enCurso ? Math.round(progreso * 100) : -1; }, fallo: function () { return falloAjuste; },
-    mediciones: medicionesActuales, resultado: resultado, fuentes: fuentes, fuente: fuente, kappa: kappaActual, avisoSalto: avisoSalto, preset: function () { return KAPPA.filter(function (k) { return k.id === $("k-preset").value; })[0] || null; },
+    mediciones: medicionesActuales, resultado: resultado, fuentes: fuentes, fuente: fuente, kappa: kappaActual, avisoSalto: avisoSalto, avisoLaderas: avisoLaderas, preset: function () { return KAPPA.filter(function (k) { return k.id === $("k-preset").value; })[0] || null; },
     ponerPreset: function (id) { $("k-preset").value = id; aplicarPreset(false); actualizarEdades(); guardar(); }, textoKappa: textoKappa, revisarEdades: actualizarEdades,
     avisos: function () { return vigente() ? avisos(resultado("perfil").cero, sesgoActual()) : []; }, parModelo: parModelo, dibujarPerfil: graficoPerfil, histograma: histograma, sesgo: sesgoActual,
     ejemploPerfil: ejemploPerfil, ejemploMediciones: ejemploMediciones, abrirEjemplo: function () {
