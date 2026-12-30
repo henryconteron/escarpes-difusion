@@ -2,6 +2,13 @@
 
 Lo más reciente va primero. En negrita, lo que puede cambiar un resultado anterior.
 
+## Sin publicar
+
+- **Con perfiles reales, los intervalos de κt y de la edad salen más anchos; el valor central casi no cambia.** Son dos cambios. La longitud de correlación en «auto» se mide en los residuos del ajuste, en vez de suponer que cada punto es independiente. Y si varios perfiles no concuerdan entre sí, el intervalo conjunto se multiplica por el cociente de Birge.
+- Se decidió con nueve perfiles reales de un mismo escarpe: el intervalo de 95 % de cada trío contenía la media en 49 de 84 casos; ahora, en 79. Con ruido independiente, como en los ejemplos sintéticos de un evento, el resultado es el mismo de antes.
+- Primera validación del ajuste con perfiles reales de edad conocida: la línea de costa Bonneville en Tule Valley, Utah, con lidar público de 1 m. κt = 20.3 m² (15.5–26.8) contra 23.0 de la calibración publicada.
+- Ejemplo nuevo con tres de esos perfiles.
+
 ## 2026-12-29
 
 - La página abre sin conexión después de la primera visita y se puede instalar en el celular o en el computador.

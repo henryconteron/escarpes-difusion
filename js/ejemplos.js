@@ -1,5 +1,6 @@
 /* Perfiles de ejemplo sintéticos (reproducibles): se generan con el propio modelo y ruido
-   gaussiano de semilla fija, así que su κt verdadero se conoce. */
+   gaussiano de semilla fija, así que su κt verdadero se conoce. Y tres perfiles reales de la
+   línea de costa Bonneville (Utah), del lidar 3DEP de 1 m del USGS, de dominio público. */
 (function (root) {
   "use strict";
   var nodo = typeof module !== "undefined" && module.exports;
@@ -40,6 +41,13 @@
     dem: { kt: 12, pixel: 5, sesgoBilineal: 25 / 8 }
   };
 
+  // Primera elevación y diferencias en cm, un punto por metro. Los nueve perfiles están en tests/bonneville.json.
+  var BONNEVILLE = [
+    ["C1", 156896, "13 15 16 15 14 14 15 18 18 17 16 17 16 16 16 15 14 15 13 14 13 15 16 16 17 18 19 18 18 23 24 23 27 27 26 31 34 36 38 39 40 37 37 34 32 27 23 19 19 20 21 18 17 17 15 15 15 14 16 15 16 15 14 17 16 14 15 15 15 15 16 15 15 16 16 15 14 13 13 14"],
+    ["D6", 156980, "9 12 13 14 13 13 14 12 13 12 11 10 12 14 14 13 12 12 14 12 11 11 8 6 8 8 12 14 16 20 22 22 27 30 33 37 38 40 44 44 45 43 42 42 42 41 39 40 37 33 31 31 29 24 22 21 19 17 16 16 18 14 11 15 13 12 14 8 7 13 12 11 15 4 8 12 11 11 10 11"],
+    ["E1", 156871, "13 14 15 18 19 16 13 12 13 15 13 12 9 8 11 11 11 11 12 12 14 14 17 16 19 19 21 24 26 29 32 34 34 35 35 39 41 45 44 43 44 44 43 43 44 41 37 34 34 34 33 26 24 23 21 19 17 17 15 14 13 14 13 12 14 14 14 14 13 12 14 12 12 12 12 14 13 13 12 12"]
+  ];
+
   function generar(nombre) {
     var x = rango(0, 80, 0.5), filas = [];
     if (nombre === "uno") {
@@ -64,6 +72,13 @@
       var d = comoDEM({ z0: 100, b: 0.06, x0: 40, c: tan(33), eventos: [{ a: 1.5, kt: 12 }] }, 0, 80, 5, 1, 0.05, 41);
       d.x.forEach(function (v, i) { filas.push([v, d.z[i].toFixed(3)]); });
       return { texto: csv(filas, "distancia_m,elevacion_m"), origen: "dem", pixel: 5, nota: "El mismo escarpe (κt = 12 m²) visto por un DEM de 5 m e interpolado cada metro: el DEM lo suaviza y el ajuste da κt de más si no se corrige (Δ²/8 ≈ 3.1 m² con interpolación bilineal)." };
+    }
+    if (nombre === "bonneville") {
+      BONNEVILLE.forEach(function (q) {
+        var h = q[1];
+        [0].concat(q[2].split(" ")).forEach(function (d, i) { h += +d; filas.push([q[0], i, (h / 100).toFixed(2)]); });
+      });
+      return { texto: csv(filas, "perfil,distancia_m,elevacion_m"), origen: "campo", real: true, nota: "Perfiles reales de la línea de costa Bonneville en Tule Valley, Utah, de unos 18 000 años (lidar público de 1 m del USGS). Con nueve perfiles de este escarpe κt sale 20.3 m² (15.5 a 26.8); la calibración publicada equivale a 23.0. Compara la edad con el κ de Bonneville." };
     }
     return null;
   }

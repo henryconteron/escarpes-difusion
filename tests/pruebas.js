@@ -189,19 +189,25 @@ if (!rapido) {
   seccion("Cobertura de los intervalos (Monte Carlo, ~20 s)");
   var rr = A.rng(99), xs = rango(-40, 40, 0.5);
   var corr = function (n, w) { var e = [], o = [], i, j; for (i = 0; i < n + 2 * w; i++) e.push(A.normal(rr)); for (i = 0; i < n; i++) { var s = 0; for (j = 0; j <= 2 * w; j++) s += e[i + j]; o.push(s / Math.sqrt(2 * w + 1)); } return o; };
-  [["blanco", 0], ["correlacionado, sin corregir", 0], ["correlacionado, con longitud de correlación", 5.5]].forEach(function (caso, k) {
+  [["blanco", 0], ["correlacionado, sin corregir", 0], ["correlacionado, con longitud de correlación", 5.5], ["correlacionado, longitud medida en los residuos", -1]].forEach(function (caso, k) {
     var in68 = 0, in95 = 0, N = 120;
     for (var i = 0; i < N; i++) {
       var zt = D.perfil(xs, { z0: 0, b: 0.05, x0: 0, c: Infinity, eventos: [{ a: 1.5, kt: 12 }] });
       var e = k === 0 ? xs.map(function () { return A.normal(rr); }) : corr(xs.length, 5);
       var z = Array.from(zt, function (v, j) { return v + 0.05 * e[j]; });
-      var C = A.combinar([A.ajustarPerfil(xs, z, { angulos: [Infinity], longCorr: caso[1] })]);
+      var F = A.ajustarPerfil(xs, z, { angulos: [Infinity], longCorr: Math.max(0, caso[1]) });
+      if (caso[1] < 0) {
+        var mm = F.central.ajuste.mejor, zm = D.perfil(xs, { z0: mm.z0, b: mm.b, x0: mm.x0, c: mm.c, eventos: [{ a: mm.a, kt: mm.kt }] });
+        F = A.ajustarPerfil(xs, z, { angulos: [Infinity], longCorr: A.longitudResiduos(xs, z.map(function (v, j) { return v - zm[j]; }), 0) });
+      }
+      var C = A.combinar([F]);
       var a = C.porAngulo[0].intervalo68, b = C.porAngulo[0].intervalo95;
       if (a.lo <= 12 && 12 <= a.hi) in68++; if (b.lo <= 12 && 12 <= b.hi) in95++;
     }
     console.log("   ruido " + caso[0] + ": el 68 % contiene al verdadero en " + (100 * in68 / N).toFixed(0) + " % de los casos, el 95 % en " + (100 * in95 / N).toFixed(0) + " %");
     if (k === 0) { ok(in68 / N > 0.58 && in68 / N < 0.80, "cobertura del 68 % con ruido blanco"); ok(in95 / N > 0.88, "cobertura del 95 % con ruido blanco"); }
     if (k === 1) ok(in95 / N < 0.6, "con ruido correlacionado y sin corrección el intervalo es demasiado angosto (por eso existe la opción)");
+    if (k === 3) ok(in95 / N > 0.8, "cobertura del 95 % con la longitud medida en los residuos");
     if (k === 2) { ok(in68 / N > 0.5, "cobertura del 68 % con longitud de correlación"); ok(in95 / N > 0.8, "cobertura del 95 % con longitud de correlación"); }
   });
 }
@@ -339,6 +345,29 @@ seccion("Línea de costa Bonneville en Honeyville (Hylland, 2007, tablas 1 y 4)"
   var b = K.find(function (q) { return q.id === "bonneville-exacta"; });
   ok(/17 m/.test(K.avisoSalto(b, 17)) && !K.avisoSalto(b, 12) && !K.avisoSalto(K.find(function (q) { return q.id === "hotan"; }), 40) && !K.avisoSalto(null, 40), "aviso de salto fuera de la calibración");
   ok(new Set(K.map(function (q) { return q.id; })).size === K.length && K.every(function (q) { return !q.kappa || q.kappa.modo === "normal" || q.kappa.max > q.kappa.min; }), "valores de κ con forma válida");
+})();
+
+// Nueve perfiles reales de la línea de costa Bonneville (lidar 3DEP de 1 m, Tule Valley, Utah).
+(function () {
+  var J = require("./bonneville.json"), R = J.perfiles.map(function (l) {
+    var q = l.split("|"), h = +q[3], z = [h / 100];
+    q[4].split(" ").forEach(function (d) { h += +d; z.push(h / 100); });
+    return { id: q[0], x: z.map(function (_, k) { return k; }), z: z };
+  });
+  var o = { angulos: [30, 33, 36], longCorr: 0, eventos: 1 }, fijo = R.map(function (q) { return A.ajustarPerfil(q.x, q.z, o); });
+  o.autoCorr = true; R = A.calcularTodo({ perfiles: R, opc: o }).perfiles;
+  var cubre = function (L, v) { var n = 0; for (var i = 0; i < 9; i++) for (var j = i + 1; j < 9; j++) for (var k = j + 1; k < 9; k++) { var t = A.combinar([L[i], L[j], L[k]]).percentiles; if (t.p2 <= v && v <= t.p97) n++; } return n; };
+  var kt = R.map(function (r) { return r.central.ajuste.mejor.kt; }), C = A.combinar(R), p = C.percentiles;
+  ok(R.length === 9 && kt.every(function (v) { return v > 12 && v < 32; }), "κt de cada perfil real: " + kt.map(function (v) { return v.toFixed(1); }).join(", "));
+  var b = 16 * Math.pow(0.6 / 0.5, 2);
+  ok(p.p2 < b && b < p.p97 && Math.abs(p.p50 / b - 1) < 0.15, "Bonneville: κt " + p.p50.toFixed(1) + " (" + p.p2.toFixed(1) + "–" + p.p97.toFixed(1) + ") contra " + b.toFixed(1) + " de Hanks et al. (1984)");
+  var media = Math.exp(kt.reduce(function (s, v) { return s + Math.log(v); }, 0) / 9), dentro = cubre(R, media);
+  ok(dentro >= 77 && cubre(fijo, media) <= dentro, "tríos cuyo 95 % contiene la media de los nueve: " + dentro + " de 84");
+  ok(R.every(function (r) { return r.longCorr > 10 && r.longCorr < 35; }), "longitud de correlación de los residuos reales: " + R.map(function (r) { return r.longCorr.toFixed(0); }).join(", ") + " m");
+  ok(C.porAngulo[1].escala > 1.5 && A.combinar([R[0]]).porAngulo[1].escala === 1, "el intervalo se ensancha solo si los perfiles difieren");
+  var g = P.leer(E.generar("bonneville").texto).perfiles;
+  ok(g.length === 3 && g.every(function (q) { return q.x.length === 81; }), "ejemplo real: tres perfiles de 81 puntos");
+  cerca(A.ajustarPerfil(g[0].x, g[0].z, { angulos: [33] }).central.ajuste.mejor.kt, kt[2], 2e-3, "ejemplo real: C1 igual al de las pruebas");
 })();
 
 console.log("\n" + (total - fallas) + " de " + total + " pruebas OK" + (fallas ? ", " + fallas + " fallaron" : ""));

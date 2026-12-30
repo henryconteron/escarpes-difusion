@@ -98,7 +98,7 @@
   function lista(l) { return "<ul>" + l.map(function (t) { return "<li>" + esc(t) + "</li>"; }).join("") + "</ul>"; }
   function seccion(t, h) { return h ? "<section><h3>" + t + "</h3>" + h + "</section>" : ""; }
   function salto(U, i) { var p = E.parModelo(i); return Math.abs(2 * p.eventos.reduce(function (s, e) { return s + e.a; }, 0)); }
-  function ejemplo(R) { var l = []; if (E.ejemploPerfil()) l.push("el perfil"); if (E.ejemploMediciones()) l.push("las medidas de pendiente"); return l.length ? "Datos de ejemplo: " + unir(l) + ". Incluyen datos sintéticos o derivados. No interpretar sus resultados como mediciones reales." : ""; }
+  function ejemplo(R) { var l = []; if (/^Perfiles reales/.test(E.ejemploPerfil()) && !E.ejemploMediciones()) return "Datos de ejemplo: el perfil es de Utah, no de tu sitio."; if (E.ejemploPerfil()) l.push("el perfil"); if (E.ejemploMediciones()) l.push("las medidas de pendiente"); return l.length ? "Datos de ejemplo: " + unir(l) + ". Incluyen datos sintéticos o derivados. No interpretar sus resultados como mediciones reales." : ""; }
   function intervalosEventos(r) {
     return r.eventos.map(function (e) {
       var k = e.kt;

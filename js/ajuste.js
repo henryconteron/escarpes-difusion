@@ -248,6 +248,22 @@
     return Math.max(6, Math.min(n, L / longCorr + 1));
   }
 
+  // Longitud de correlación que muestran los propios residuos, con un proceso AR(1):
+  // ℓ = paso·(1 + ρ)/(1 − ρ). El terreno real deja ondas de varios metros aunque se mida cada metro.
+  // base: longitud mínima conocida (el píxel de un DEM). Si no hay correlación clara, devuelve base.
+  function longitudResiduos(x, res, base) {
+    var n = x.length, paso = (x[n - 1] - x[0]) / (n - 1), k = Math.max(1, Math.round((base || 0) / paso)), num = 0, den = 0;
+    for (var i = 0; i < n; i++) { den += res[i] * res[i]; if (i >= k) num += res[i] * res[i - k]; }
+    var rho = den > 0 ? num / den : 0;
+    if (!(rho > 2 / Math.sqrt(n / k))) return base || 0;
+    rho = Math.min(0.98, Math.pow(rho, 1 / k));
+    return Math.max(base || 0, paso * (1 + rho) / (1 - rho));
+  }
+  function residuos(x, z, m, eventos) {
+    var zm = D.perfil(x, { z0: m.z0, b: m.b, x0: m.x0, c: m.c, quiebre: m.quiebre, eventos: eventos });
+    return z.map(function (v, i) { return v - zm[i]; });
+  }
+
   // Incertidumbre por verosimilitud perfilada: σ² del residuo con el mejor ajuste,
   // Δχ²(κt) = (SSR(κt) - SSRmin)/σ² · Neff/N. Intervalos donde Δχ² ≤ 1 (68 %) y ≤ 3.84 (95 %).
   var NPAR = 5;
@@ -418,8 +434,12 @@
       var dchis = resultados.map(function (r) { return enMalla(r.porAngulo[k].inc, malla); });
       var cj = conjunto(dchis);
       if (!isFinite(cj.chi2Min)) throw new Error("No hay un intervalo de κt válido para todos los perfiles.");
-      porAng.push({ angulo: resultados[0].porAngulo[k].angulo, dchi: cj.dchi, chi2Min: cj.chi2Min, intervalo68: intervalo(malla, cj.dchi, 1), intervalo95: intervalo(malla, cj.dchi, 3.84) });
-      posts.push(posterior(cj.dchi));
+      // Si los perfiles difieren entre sí más que su error, el intervalo se ensancha por el
+      // cociente de Birge, S = √(χ²/(n − 1)), como hace el Particle Data Group. Nunca se estrecha.
+      var gl = resultados.length - 1, s2 = gl > 0 ? Math.max(1, cj.chi2Min / gl) : 1;
+      var dchi = s2 > 1 ? cj.dchi.map(function (v) { return v / s2; }) : cj.dchi;
+      porAng.push({ angulo: resultados[0].porAngulo[k].angulo, dchi: dchi, chi2Min: cj.chi2Min, escala: Math.sqrt(s2), intervalo68: intervalo(malla, dchi, 1), intervalo95: intervalo(malla, dchi, 3.84) });
+      posts.push(posterior(dchi));
     }
     var post = mezcla(posts);
     return { malla: malla, porAngulo: porAng, post: post, percentiles: percentilesMalla(malla, post) };
@@ -525,17 +545,30 @@
     var o = datos.opc, res = [], i;
     var tareas = datos.perfiles.length * o.angulos.length + (o.eventos === 2 ? datos.perfiles.length : 0), hechas = 0;
     for (i = 0; i < datos.perfiles.length; i++) {
-      var p = datos.perfiles[i], porAng = [];
-      for (var k = 0; k < o.angulos.length; k++) {
-        var r1 = ajustarPerfil(p.x, p.z, { angulos: [o.angulos[k]], longCorr: o.longCorr, quiebre: o.quiebre });
-        porAng.push(r1.porAngulo[0]);
+      var p = datos.perfiles[i], porAng = [], k0 = Math.floor((o.angulos.length - 1) / 2), lc = o.longCorr;
+      var ajustar1 = function (k) { return ajustarPerfil(p.x, p.z, { angulos: [o.angulos[k]], longCorr: lc, quiebre: o.quiebre }).porAngulo[0]; };
+      porAng[k0] = ajustar1(k0);
+      if (o.autoCorr) {
+        var m0 = porAng[k0].ajuste.mejor;
+        lc = longitudResiduos(p.x, residuos(p.x, p.z, m0, [{ a: m0.a, kt: m0.kt }]), o.longCorr);
+        if (nEfectivo(p.x, lc) < nEfectivo(p.x, o.longCorr)) porAng[k0] = ajustar1(k0); else lc = o.longCorr;
+      }
+      hechas++; avisar(hechas / tareas);
+      for (var k = 0; k < o.angulos.length; k++) if (k !== k0) {
+        porAng[k] = ajustar1(k);
         hechas++; avisar(hechas / tareas);
       }
-      var r = { porAngulo: porAng, central: porAng[Math.floor((porAng.length - 1) / 2)], nEf: nEfectivo(p.x, o.longCorr) };
+      var r = { porAngulo: porAng, central: porAng[k0], nEf: nEfectivo(p.x, lc), longCorr: lc };
       var m = r.central.ajuste.mejor;
       r.noLineal = ajusteNoLineal(p.x, p.z, m, { ley: "andrews-bucknam" });
       if (o.eventos === 2) {
-        r.dos = ajusteDosEventos(p.x, p.z, { c: r.central.c, fracciones: [1 - o.fraccion, o.fraccion], x0: m.x0, a0: m.a, b0: m.b, ktRef: m.kt, nEf: r.nEf, quiebre: o.quiebre });
+        // Las ondas que deja un solo evento no son ruido aquí: la correlación se mide con los residuos de los dos.
+        var fr = [1 - o.fraccion, o.fraccion], dos = function (n) { return ajusteDosEventos(p.x, p.z, { c: r.central.c, fracciones: fr, x0: m.x0, a0: m.a, b0: m.b, ktRef: m.kt, nEf: n, quiebre: o.quiebre }); };
+        r.dos = dos(nEfectivo(p.x, o.longCorr));
+        if (o.autoCorr) {
+          var m2 = r.dos.mejor, l2 = longitudResiduos(p.x, residuos(p.x, p.z, m2, fr.map(function (f, j) { return { a: m2.a * f, kt: m2.kts[j] }; })), o.longCorr), n2 = nEfectivo(p.x, l2);
+          if (n2 < nEfectivo(p.x, o.longCorr)) r.dos = dos(n2);
+        }
         delete r.dos.tabla;
         hechas++; avisar(hechas / tareas);
       }
@@ -546,7 +579,7 @@
 
   var API = {
     resolverLS: resolverLS, ajusteFijo: ajusteFijo, aurea: aurea, x0Inicial: x0Inicial, suavizar: suavizar,
-    mallaKt: mallaKt, curvaKt: curvaKt, nEfectivo: nEfectivo, incertidumbre: incertidumbre, intervalo: intervalo,
+    mallaKt: mallaKt, curvaKt: curvaKt, nEfectivo: nEfectivo, longitudResiduos: longitudResiduos, incertidumbre: incertidumbre, intervalo: intervalo,
     posterior: posterior, conjunto: conjunto, mezcla: mezcla, rng: rng, normal: normal, muestraKt: muestraKt,
     muestraKappa: muestraKappa, percentil: percentil, edades: edades, ajustarPerfil: ajustarPerfil,
     percentilesMalla: percentilesMalla, ajusteDosEventos: ajusteDosEventos, NPAR: NPAR,

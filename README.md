@@ -34,13 +34,13 @@ La ecuación 21 de Hanks et al. (1984), con la que calibraron κ = 1.1 m²/ka en
 ## Verificación
 
 ```
-node tests/pruebas.js            # 330 pruebas, duración según el equipo
+node tests/pruebas.js            # 338 pruebas, duración según el equipo
 node tests/pruebas.js --rapido   # sin la prueba de cobertura
 ```
 
 Incluye: erf contra Python; la solución analítica contra un integrador numérico independiente; la equivalencia con la ecuación 21 de Hanks; recuperación de parámetros en perfiles sintéticos (uno y dos eventos, varios perfiles, quiebre de pendiente, DEM); cobertura de los intervalos de confianza con ruido blanco y correlacionado; conversiones de los valores publicados; lectura de archivos. Necesita Node 18 o más nuevo.
 
-Con dos perfiles publicados de la línea de costa Bonneville (Hylland, 2007), el método de la pendiente da κ de 4.96 y 5.05 m²/ka contra los 4.5 ± 0.3 del informe. El ajuste del perfil completo no se pudo validar con perfiles reales de edad conocida: ver la sección 12 de «Cómo se calcula».
+Con dos perfiles publicados de la línea de costa Bonneville (Hylland, 2007), el método de la pendiente da κ de 4.96 y 5.05 m²/ka contra los 4.5 ± 0.3 del informe. Con nueve perfiles reales de esa misma línea de costa en Tule Valley (lidar público de 1 m del USGS, `tests/bonneville.json`), el ajuste del perfil completo da κt = 20.3 m² (95 %: 15.5–26.8); la calibración de Hanks et al. (1984) equivale a 23.0. Detalles y límites en la sección 12 de «Cómo se calcula».
 
 ## Archivos
 
@@ -50,7 +50,7 @@ js/difusion.js        soluciones analíticas, pendiente máxima, integrador num�
 js/ajuste.js          ajuste, incertidumbre, varios perfiles, dos eventos, edades
 js/perfil.js          lectura de perfiles
 js/kappa.js           valores de κ con sus fuentes
-js/ejemplos.js        perfiles sintéticos de ejemplo
+js/ejemplos.js        perfiles de ejemplo, sintéticos y reales
 js/graficos.js        gráficos SVG y exportación
 js/app.js             secciones completas
 js/paisaje.js         corte del escarpe, con la solución del modelo
@@ -66,7 +66,7 @@ tests/                pruebas
 
 ## Licencia
 
-Código bajo licencia [MIT](LICENSE). KaTeX bajo su propia licencia MIT (`vendor/katex/LICENSE`). Las letras Fredoka y Nunito Sans llevan licencia SIL OFL 1.1 (`vendor/letras/`). Los ejemplos son sintéticos, generados por la propia herramienta.
+Código bajo licencia [MIT](LICENSE). KaTeX bajo su propia licencia MIT (`vendor/katex/LICENSE`). Las letras Fredoka y Nunito Sans llevan licencia SIL OFL 1.1 (`vendor/letras/`). Los ejemplos son sintéticos, generados por la propia herramienta, salvo el de Bonneville, que sale del lidar 3DEP del USGS (dominio público).
 
 ## Límites
 

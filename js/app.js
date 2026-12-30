@@ -136,8 +136,8 @@
     var dem = $("d-origen").value === "dem", px = num("d-pixel");
     var sesgo = dem ? D.ktSesgoDEM(px, $("d-corr").value) : 0;
     $("d-nota").textContent = dem
-      ? "Un DEM suaviza el escarpe como si fuera más viejo: suma unos " + sig(D.ktSesgoDEM(px, "pixel")) + " m² (solo el píxel) a " + sig(D.ktSesgoDEM(px, "bilineal")) + " m² (píxel más interpolación) a κt. Se restan " + sig(sesgo) + " m² antes de calcular la edad. Si la longitud de correlación queda en «auto», se usa el tamaño del píxel: los puntos más juntos que un píxel no son datos independientes."
-      : "Con «auto», la longitud de correlación es el espaciado entre puntos (errores independientes). Si el perfil se suavizó o interpoló, pon aquí la distancia en la que los errores dejan de parecerse.";
+      ? "Un DEM suaviza el escarpe como si fuera más viejo: suma unos " + sig(D.ktSesgoDEM(px, "pixel")) + " m² (solo el píxel) a " + sig(D.ktSesgoDEM(px, "bilineal")) + " m² (píxel más interpolación) a κt. Se restan " + sig(sesgo) + " m² antes de calcular la edad. Si la longitud de correlación queda en «auto», se usa al menos el tamaño del píxel, y más si los residuos forman ondas: los puntos que se parecen no son datos independientes."
+      : "Con «auto», la longitud de correlación sale de los residuos del ajuste: si forman ondas, el intervalo se ensancha. Escribe un valor si conoces la distancia en la que los errores dejan de parecerse, o 0 para tratar cada punto como independiente.";
   }
   ["m-cara", "m-eventos", "d-origen", "d-corr", "s-cara"].forEach(function (id) { $(id).addEventListener("change", function () { visibles(); guardar(); if (id === "d-corr" || id === "d-origen") actualizarEdades(); }); });
   ["d-pixel"].forEach(function (id) { $(id).addEventListener("input", function () { notaDatos(); actualizarEdades(); guardar(); }); });
@@ -146,10 +146,10 @@
   // ------------------------------------------------------------------ perfiles
   var leido = { texto: null };
   function leerPerfiles(t) { if (leido.texto !== t) leido = { texto: t, L: Perfil.leer(t) }; return { perfiles: leido.L.perfiles.slice(), avisos: leido.L.avisos }; }
-  // El perfil o las medidas de ejemplo son sintéticos: se marca en la ficha y en el informe.
+  // El perfil o las medidas de ejemplo no son del usuario: se marca en la ficha y en el informe.
   var EJEMPLOS = null;
   function ejemploPerfil() {
-    if (!EJEMPLOS) EJEMPLOS = ["uno", "varios", "dos", "dem"].map(function (k) { return Ejemplos.generar(k); });
+    if (!EJEMPLOS) EJEMPLOS = ["uno", "varios", "dos", "dem", "bonneville"].map(function (k) { return Ejemplos.generar(k); });
     var t = $("p-texto").value.trim(), x = t && EJEMPLOS.filter(function (g) { return g.texto === t; })[0];
     return x ? x.nota : t && datosEjemplo.perfil ? "Perfil modificado a partir del ejemplo." : "";
   }
@@ -247,7 +247,7 @@
     var angulos = $("m-cara").value === "vertical" ? [Infinity] : (dang > 0 ? [ang - dang, ang, ang + dang] : [ang]);
     var lc = num("d-lc");
     if (!(lc >= 0)) lc = $("d-origen").value === "dem" ? num("d-pixel") : 0;
-    return { angulos: angulos, longCorr: lc, quiebre: $("m-quiebre").checked, eventos: +$("m-eventos").value, fraccion: num("m-frac") / 100 };
+    return { angulos: angulos, longCorr: lc, autoCorr: !(num("d-lc") >= 0), quiebre: $("m-quiebre").checked, eventos: +$("m-eventos").value, fraccion: num("m-frac") / 100 };
   }
   function validar(L, o) {
     var e = [];
@@ -504,7 +504,7 @@
   function cifra(t, v, s, dest) { return "<div class='cifra" + (dest ? " destacada" : "") + "'><span>" + esc(t) + "</span><b>" + esc(v) + "</b>" + (s ? "<small>" + esc(s) + "</small>" : "") + "</div>"; }
 
   function avisos(cero, sesgo) {
-    var out = [], R = ultimo.res, C = R.combinado, k = Math.floor((C.porAngulo.length - 1) / 2);
+    var out = [], ondas = [], R = ultimo.res, C = R.combinado, k = Math.floor((C.porAngulo.length - 1) / 2);
     var iv = C.porAngulo[k].intervalo95;
     if (iv.abiertoArriba || iv.abiertoAbajo || C.percentiles.masaBorde > 0.01) out.push("El perfil no acota bien κt (el intervalo llega al borde de lo que se puede resolver). Mide un perfil más largo o con menos ruido.");
     R.perfiles.forEach(function (r, i) {
@@ -513,17 +513,13 @@
       if (Math.min(izq, der) < nec) out.push("Perfil " + esc(p.id) + ": un lado tiene " + sig(Math.min(izq, der)) + " m desde el centro y el escarpe ocupa unos ±" + sig(nec) + " m; sin superficie lejana a ambos lados, b y κt se confunden. Alarga el perfil.");
       var tmax = Math.abs(D.pendienteCentro(m.a, m.b, m.c, m.kt) - m.b), cMax = isFinite(m.c) ? m.c - Math.sign(m.a) * m.b : Infinity;
       if (isFinite(cMax) && tmax > 0.85 * cMax) out.push("Perfil " + esc(p.id) + ": la pendiente máxima está cerca del ángulo inicial. Un escarpe con cara libre o recién formado no se degrada todavía por difusión (Wallace, 1977): la edad no es confiable.");
-      // residuos sistemáticos: rachas (correlación de los residuos vecinos)
-      var zm = D.perfil(p.x, { z0: m.z0, b: m.b, x0: m.x0, c: m.c, quiebre: m.quiebre, eventos: [{ a: m.a, kt: m.kt }] });
-      var res = p.z.map(function (z, j) { return z - zm[j]; }), num1 = 0, den = 0, paso = Perfil.espaciado(p.x), lag = Math.max(1, Math.round((ultimo.opc.longCorr || 0) / paso) * 2 || 1);
-      for (var j = lag; j < res.length; j++) { num1 += res[j] * res[j - lag]; }
-      for (j = 0; j < res.length; j++) den += res[j] * res[j];
-      if (den > 0 && num1 / den > 0.6 && ultimo.opc.eventos !== 2) out.push("Perfil " + esc(p.id) + ": los residuos forman ondas que el modelo no explica (correlación " + sig(num1 / den) + " a " + sig(lag * paso) + " m). Puede ser un escarpe de varios eventos, erosión en la base, un abanico encima o un perfil oblicuo. Prueba dos eventos o recorta el perfil.");
+      if (r.longCorr > ultimo.opc.longCorr) ondas.push([p.id, r.longCorr, r.nEf]);
       if (Math.abs(2 * m.a) > 20) out.push("Perfil " + esc(p.id) + ": con más de 20 m de desplazamiento la difusión lineal está menos probada (Pelletier et al., 2006, la respaldan hasta 20 m).");
     });
+    if (ondas.length && ultimo.opc.eventos !== 2) out.push((ondas.length > 1 ? "Perfiles " : "Perfil ") + ondas.map(function (q) { return esc(q[0]); }).join(", ") + ": el terreno se aparta del modelo en ondas de varios metros. Es normal en un escarpe real y el intervalo ya lo cuenta (longitud de correlación de " + ondas.map(function (q) { return sig(q[1]); }).join(", ") + " m). Si en la figura ves un escalón o un quiebre, prueba dos eventos o recorta el perfil.");
     if (R.perfiles.length > 1) {
       var chi = C.porAngulo[k].chi2Min, gl = R.perfiles.length - 1;
-      if (chi > gl + 3 * Math.sqrt(2 * gl) + 1) out.push("Los perfiles no son coherentes con un solo κt (χ² de dispersión " + sig(chi) + " para " + gl + " grados de libertad): o no tienen la misma edad o su incertidumbre está subestimada. Mira las curvas de cada perfil.");
+      if (chi > gl + 3 * Math.sqrt(2 * gl) + 1) out.push("Los perfiles no son coherentes con un solo κt (χ² de dispersión " + sig(chi) + " para " + gl + " grados de libertad): o no tienen la misma edad o la erosión varió entre ellos. El intervalo conjunto ya se multiplicó por " + sig(C.porAngulo[k].escala) + ". Mira las curvas de cada perfil.");
     }
     if (sesgo > 0 && sesgo > 0.3 * C.percentiles.p50) out.push("Más del 30 % de κt podría deberse al suavizado del DEM. Con un DEM de este tamaño de píxel la edad es poco confiable: usa LiDAR o un levantamiento de campo.");
     if (cero > 0.02) out.push("En el " + sig(cero * 100) + " % de las muestras, κt corregido por el DEM sale ≤ 0: el escarpe es demasiado angosto para este DEM.");
