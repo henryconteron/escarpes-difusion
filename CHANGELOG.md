@@ -2,7 +2,7 @@
 
 Lo más reciente va primero. En negrita, lo que puede cambiar un resultado anterior.
 
-## Sin publicar
+## 2026-12-30
 
 - κ de clima húmedo como opción: 1.5 a 29 m²/ka, de los 36 sitios húmedos que reúnen Richardson et al. (2019). Casi todos son laderas y ninguno es tropical, así que la edad sale con aviso y muy abierta. Nunca es el valor inicial.
 - **Con perfiles reales, los intervalos de κt y de la edad salen más anchos; el valor central casi no cambia.** Son dos cambios. La longitud de correlación en «auto» se mide en los residuos del ajuste, en vez de suponer que cada punto es independiente. Y si varios perfiles no concuerdan entre sí, el intervalo conjunto se multiplica por el cociente de Birge.
